@@ -17,6 +17,7 @@ on:
       - "scripts/process.mjs"
       - "scripts/export_excel.py"
       - "config/**"
+      - ".github/workflows/traitement.yml"
 
 permissions:
   contents: write
@@ -61,4 +62,5 @@ jobs:
           git config user.email "gnss-bot@users.noreply.github.com"
           git add docs/data resultats
           if git diff --cached --quiet; then echo "Rien de nouveau."; else
-            git commit -m "Traitement GNSS $(date -u +%Y-%m-%d)" && git push; fi
+            git commit -m "Traitement GNSS $(date -u +%Y-%m-%d)"
+            git pull --rebase -X theirs && git push; fi
