@@ -2,6 +2,9 @@
  "sources": {
   "simulation": {
    "dernier_message": 55
+  },
+  "bot": {
+   "offset": 0
   }
  },
  "recus": [
@@ -501,5 +504,5 @@
    "sha256": "d38298fa64107828ef0031f90a1cbdcb46fa555c651d25d2d76796c68ea5633c"
   }
  ],
- "derniere_recuperation": "2026-12-10T13:12:38Z"
+ "derniere_recuperation": "2026-12-10T13:15:57Z"
 }
