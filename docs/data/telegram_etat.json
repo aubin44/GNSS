@@ -4,7 +4,7 @@
    "dernier_message": 64
   },
   "bot": {
-   "offset": 0
+   "offset": 763224689
   }
  },
  "recus": [
@@ -583,7 +583,52 @@
    "fichier": "brut/20261207/STM3_20261207.ubx",
    "octets": 88704,
    "sha256": "9485d24a736ea907d60f7c0deddf1c2982eea0c45d345005197907066222a801"
+  },
+  {
+   "message": 3,
+   "date": "2026-12-10T11:37:32Z",
+   "source": "bot",
+   "station": "NAV",
+   "fichier": "brut/20261208/BRDC_20261208.rnx",
+   "octets": 19286,
+   "sha256": "b68f171a3e2144dbd4cf7692cc8b157823c2c7d5a8da0dc9a7d60be24d3adc3c"
+  },
+  {
+   "message": 4,
+   "date": "2026-12-10T11:37:34Z",
+   "source": "bot",
+   "station": "BASE",
+   "fichier": "brut/20261208/BASE_20261208.ubx",
+   "octets": 88832,
+   "sha256": "e5ba5e36a31ba4cc2dd3444f87ac3c0266a57f35a119c98a5e23cbdc0e9baf32"
+  },
+  {
+   "message": 5,
+   "date": "2026-12-10T11:37:37Z",
+   "source": "bot",
+   "station": "STM1",
+   "fichier": "brut/20261208/STM1_20261208.ubx",
+   "octets": 88768,
+   "sha256": "adcfba823b0f2586835170ab2714f2e81f81838951c30ae2d0a6c8dd095137b7"
+  },
+  {
+   "message": 6,
+   "date": "2026-12-10T11:37:39Z",
+   "source": "bot",
+   "station": "STM2",
+   "fichier": "brut/20261208/STM2_20261208.ubx",
+   "octets": 88768,
+   "sha256": "79b8d866284f383782f53aff62662e1476c327b8d3888f818e08b20aeffc5e85"
+  },
+  {
+   "message": 7,
+   "date": "2026-12-10T11:37:42Z",
+   "source": "bot",
+   "station": "STM3",
+   "fichier": "brut/20261208/STM3_20261208.ubx",
+   "octets": 88768,
+   "sha256": "665c30bc0082a8dbbea6371108369bf773af16ecd6d955f8a93a9a94c122e201"
   }
  ],
- "derniere_recuperation": "2026-12-10T11:28:19Z"
+ "derniere_recuperation": "2026-12-10T12:16:39Z"
 }
