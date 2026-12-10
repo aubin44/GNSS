@@ -1,7 +1,7 @@
 {
  "sources": {
   "simulation": {
-   "dernier_message": 59
+   "dernier_message": 64
   }
  },
  "recus": [
@@ -535,7 +535,52 @@
    "fichier": "brut/20261206/STM3_20261206.ubx",
    "octets": 88512,
    "sha256": "62ed32713fd2cbfc959b58cfda0fa6a45a2ee6cf4b97a451d88015222daa3c2d"
+  },
+  {
+   "message": 60,
+   "date": "2026-12-07T02:15:00Z",
+   "source": "simulation",
+   "station": "NAV",
+   "fichier": "brut/20261207/BRDC_20261207.rnx",
+   "octets": 19286,
+   "sha256": "7b483e9f5145fa3ca552db96d71f0b32e939c66fec8a1544873f31c8ecb1989c"
+  },
+  {
+   "message": 61,
+   "date": "2026-12-07T02:16:00Z",
+   "source": "simulation",
+   "station": "BASE",
+   "fichier": "brut/20261207/BASE_20261207.ubx",
+   "octets": 88704,
+   "sha256": "28332b39f3cf4a4aa0ff7a98ef1ee26ca83cfd5babe540fda601aa1f9620938a"
+  },
+  {
+   "message": 62,
+   "date": "2026-12-07T02:17:00Z",
+   "source": "simulation",
+   "station": "STM1",
+   "fichier": "brut/20261207/STM1_20261207.ubx",
+   "octets": 88704,
+   "sha256": "b92dc0af219132030e660124d1305dd18efb8e4a1ed3f3caa27bc0dd56ee2870"
+  },
+  {
+   "message": 63,
+   "date": "2026-12-07T02:18:00Z",
+   "source": "simulation",
+   "station": "STM2",
+   "fichier": "brut/20261207/STM2_20261207.ubx",
+   "octets": 88704,
+   "sha256": "59945149f6bf83d30eb282e79fb0480ee10c18047651ced67b6374af6964a605"
+  },
+  {
+   "message": 64,
+   "date": "2026-12-07T02:19:00Z",
+   "source": "simulation",
+   "station": "STM3",
+   "fichier": "brut/20261207/STM3_20261207.ubx",
+   "octets": 88704,
+   "sha256": "9485d24a736ea907d60f7c0deddf1c2982eea0c45d345005197907066222a801"
   }
  ],
- "derniere_recuperation": "2026-12-10T10:36:03Z"
+ "derniere_recuperation": "2026-12-10T10:42:52Z"
 }
