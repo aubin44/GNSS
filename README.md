@@ -4,7 +4,7 @@ Traitement automatique des fichiers bruts ZED-F9P (base + 3 stations mobiles) :
 
 **canal Telegram → `docs/data/brut/` → calcul des sessions nouvelles → `resultats/resultats_GNSS.xlsx` + site**
 
-Site : <https://aubin44.github.io/gnss/> · Excel : [`resultats/resultats_GNSS.xlsx`](resultats/resultats_GNSS.xlsx)
+Site : <https://aubin44.github.io/GNSS/> · Excel : [`resultats/resultats_GNSS.xlsx`](resultats/resultats_GNSS.xlsx)
 
 > Les séries sont **simulées** (fichiers UBX-RXM-RAWX au format exact d'un ZED-F9P, vérité connue :
 > STM1 5 mm/j, STM2 1 mm/j, STM3 10 mm/j). La lecture de **vrais** fichiers ZED-F9P est validée à part
