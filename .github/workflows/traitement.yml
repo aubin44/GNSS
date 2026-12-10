@@ -1,0 +1,76 @@
+name: Traitement GNSS
+
+on:
+  schedule:
+    - cron: "0 */6 * * *"          # toutes les 6 h (UTC)
+  workflow_dispatch:                # lancement manuel depuis l'onglet Actions
+  push:
+    branches: [main]
+    paths:
+      - "docs/data/raw/**"
+      - "docs/data/nav/**"
+      - "docs/js/gnss-core.js"
+      - "docs/js/series.js"
+      - "scripts/**"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: traitement-gnss
+  cancel-in-progress: false
+
+jobs:
+  traitement:
+    runs-on: ubuntu-latest
+    env:
+      TG_API_ID: ${{ secrets.TG_API_ID }}
+      TG_API_HASH: ${{ secrets.TG_API_HASH }}
+      TG_SESSION: ${{ secrets.TG_SESSION }}
+      TG_CHANNEL: ${{ secrets.TG_CHANNEL }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Récupération des fichiers bruts depuis Telegram
+        if: env.TG_SESSION != ''
+        run: |
+          pip install --quiet telethon
+          python scripts/telegram_fetch.py
+
+      - name: Mise à jour du manifeste
+        run: python scripts/build_manifest.py
+
+      - name: Nouvelles données ?
+        id: changes
+        run: |
+          if [ "${{ github.event_name }}" != "schedule" ] || [ -n "$(git status --porcelain docs/data/raw docs/data/nav docs/data/manifest.json)" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Aucune nouvelle donnée : pas de recalcul."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Calcul des lignes de base
+        if: steps.changes.outputs.run == 'true'
+        run: node scripts/process.mjs
+
+      - name: Publication des résultats
+        if: steps.changes.outputs.run == 'true'
+        run: |
+          git config user.name "gnss-bot"
+          git config user.email "gnss-bot@users.noreply.github.com"
+          git add docs/data state.json 2>/dev/null || git add docs/data
+          if git diff --cached --quiet; then
+            echo "Rien à publier."
+          else
+            git commit -m "Traitement GNSS $(date -u +%Y-%m-%dT%H:%MZ)"
+            git push
+          fi
