@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Logo GNSS Schwarzsee">
+  <rect width="64" height="64" rx="14" fill="#1f3a44"/>
+  <path d="M6 50 L24 34 L34 40 L58 18 L58 58 L6 58 Z" fill="#5b8a72"/>
+  <circle cx="34" cy="34" r="17" fill="none" stroke="#dceae2" stroke-width="2"/>
+  <circle cx="34" cy="34" r="10.5" fill="none" stroke="#dceae2" stroke-width="2"/>
+  <circle cx="34" cy="34" r="4" fill="#d9822b"/>
+  <path d="M34 13v6M34 49v6M13 34h6M49 34h6" stroke="#dceae2" stroke-width="2" stroke-linecap="round"/>
+  <g transform="translate(13 12) rotate(-35)">
+    <rect x="-3" y="-2.5" width="6" height="5" rx="1" fill="#d9822b"/>
+    <rect x="-10" y="-1.5" width="6" height="3" fill="#dceae2"/>
+    <rect x="4" y="-1.5" width="6" height="3" fill="#dceae2"/>
+  </g>
+</svg>

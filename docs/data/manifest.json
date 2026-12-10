@@ -16,141 +16,121 @@
  "sessions": [
   {
    "date": "2026-11-25",
-   "nav": "nav/BRDC_20261125.rnx",
+   "nav": "brut/20261125/BRDC_20261125.rnx",
    "files": {
-    "BASE": "raw/20261125/BASE_20261125.ubx",
-    "STM1": "raw/20261125/STM1_20261125.ubx",
-    "STM2": "raw/20261125/STM2_20261125.ubx",
-    "STM3": "raw/20261125/STM3_20261125.ubx"
+    "BASE": "brut/20261125/BASE_20261125.ubx",
+    "STM1": "brut/20261125/STM1_20261125.ubx",
+    "STM2": "brut/20261125/STM2_20261125.ubx",
+    "STM3": "brut/20261125/STM3_20261125.ubx"
    }
   },
   {
    "date": "2026-11-26",
-   "nav": "nav/BRDC_20261126.rnx",
+   "nav": "brut/20261126/BRDC_20261126.rnx",
    "files": {
-    "BASE": "raw/20261126/BASE_20261126.ubx",
-    "STM1": "raw/20261126/STM1_20261126.ubx",
-    "STM2": "raw/20261126/STM2_20261126.ubx",
-    "STM3": "raw/20261126/STM3_20261126.ubx"
+    "BASE": "brut/20261126/BASE_20261126.ubx",
+    "STM1": "brut/20261126/STM1_20261126.ubx",
+    "STM2": "brut/20261126/STM2_20261126.ubx",
+    "STM3": "brut/20261126/STM3_20261126.ubx"
    }
   },
   {
    "date": "2026-11-27",
-   "nav": "nav/BRDC_20261127.rnx",
+   "nav": "brut/20261127/BRDC_20261127.rnx",
    "files": {
-    "BASE": "raw/20261127/BASE_20261127.ubx",
-    "STM1": "raw/20261127/STM1_20261127.ubx",
-    "STM2": "raw/20261127/STM2_20261127.ubx",
-    "STM3": "raw/20261127/STM3_20261127.ubx"
+    "BASE": "brut/20261127/BASE_20261127.ubx",
+    "STM1": "brut/20261127/STM1_20261127.ubx",
+    "STM2": "brut/20261127/STM2_20261127.ubx",
+    "STM3": "brut/20261127/STM3_20261127.ubx"
    }
   },
   {
    "date": "2026-11-28",
-   "nav": "nav/BRDC_20261128.rnx",
+   "nav": "brut/20261128/BRDC_20261128.rnx",
    "files": {
-    "BASE": "raw/20261128/BASE_20261128.ubx",
-    "STM1": "raw/20261128/STM1_20261128.ubx",
-    "STM2": "raw/20261128/STM2_20261128.ubx",
-    "STM3": "raw/20261128/STM3_20261128.ubx"
+    "BASE": "brut/20261128/BASE_20261128.ubx",
+    "STM1": "brut/20261128/STM1_20261128.ubx",
+    "STM2": "brut/20261128/STM2_20261128.ubx",
+    "STM3": "brut/20261128/STM3_20261128.ubx"
    }
   },
   {
    "date": "2026-11-29",
-   "nav": "nav/BRDC_20261129.rnx",
+   "nav": "brut/20261129/BRDC_20261129.rnx",
    "files": {
-    "BASE": "raw/20261129/BASE_20261129.ubx",
-    "STM1": "raw/20261129/STM1_20261129.ubx",
-    "STM2": "raw/20261129/STM2_20261129.ubx",
-    "STM3": "raw/20261129/STM3_20261129.ubx"
+    "BASE": "brut/20261129/BASE_20261129.ubx",
+    "STM1": "brut/20261129/STM1_20261129.ubx",
+    "STM2": "brut/20261129/STM2_20261129.ubx",
+    "STM3": "brut/20261129/STM3_20261129.ubx"
    }
   },
   {
    "date": "2026-11-30",
-   "nav": "nav/BRDC_20261130.rnx",
+   "nav": "brut/20261130/BRDC_20261130.rnx",
    "files": {
-    "BASE": "raw/20261130/BASE_20261130.ubx",
-    "STM1": "raw/20261130/STM1_20261130.ubx",
-    "STM2": "raw/20261130/STM2_20261130.ubx",
-    "STM3": "raw/20261130/STM3_20261130.ubx"
+    "BASE": "brut/20261130/BASE_20261130.ubx",
+    "STM1": "brut/20261130/STM1_20261130.ubx",
+    "STM2": "brut/20261130/STM2_20261130.ubx",
+    "STM3": "brut/20261130/STM3_20261130.ubx"
    }
   },
   {
    "date": "2026-12-01",
-   "nav": "nav/BRDC_20261201.rnx",
+   "nav": "brut/20261201/BRDC_20261201.rnx",
    "files": {
-    "BASE": "raw/20261201/BASE_20261201.ubx",
-    "STM1": "raw/20261201/STM1_20261201.ubx",
-    "STM2": "raw/20261201/STM2_20261201.ubx",
-    "STM3": "raw/20261201/STM3_20261201.ubx"
+    "BASE": "brut/20261201/BASE_20261201.ubx",
+    "STM1": "brut/20261201/STM1_20261201.ubx",
+    "STM2": "brut/20261201/STM2_20261201.ubx",
+    "STM3": "brut/20261201/STM3_20261201.ubx"
    }
   },
   {
    "date": "2026-12-02",
-   "nav": "nav/BRDC_20261202.rnx",
+   "nav": "brut/20261202/BRDC_20261202.rnx",
    "files": {
-    "BASE": "raw/20261202/BASE_20261202.ubx",
-    "STM1": "raw/20261202/STM1_20261202.ubx",
-    "STM2": "raw/20261202/STM2_20261202.ubx",
-    "STM3": "raw/20261202/STM3_20261202.ubx"
+    "BASE": "brut/20261202/BASE_20261202.ubx",
+    "STM1": "brut/20261202/STM1_20261202.ubx",
+    "STM2": "brut/20261202/STM2_20261202.ubx",
+    "STM3": "brut/20261202/STM3_20261202.ubx"
    }
   },
   {
    "date": "2026-12-03",
-   "nav": "nav/BRDC_20261203.rnx",
+   "nav": "brut/20261203/BRDC_20261203.rnx",
    "files": {
-    "BASE": "raw/20261203/BASE_20261203.ubx",
-    "STM1": "raw/20261203/STM1_20261203.ubx",
-    "STM3": "raw/20261203/STM3_20261203.ubx"
+    "BASE": "brut/20261203/BASE_20261203.ubx",
+    "STM1": "brut/20261203/STM1_20261203.ubx",
+    "STM3": "brut/20261203/STM3_20261203.ubx"
    }
   },
   {
    "date": "2026-12-04",
-   "nav": "nav/BRDC_20261204.rnx",
+   "nav": "brut/20261204/BRDC_20261204.rnx",
    "files": {
-    "BASE": "raw/20261204/BASE_20261204.ubx",
-    "STM1": "raw/20261204/STM1_20261204.ubx",
-    "STM2": "raw/20261204/STM2_20261204.ubx",
-    "STM3": "raw/20261204/STM3_20261204.ubx"
+    "BASE": "brut/20261204/BASE_20261204.ubx",
+    "STM1": "brut/20261204/STM1_20261204.ubx",
+    "STM2": "brut/20261204/STM2_20261204.ubx",
+    "STM3": "brut/20261204/STM3_20261204.ubx"
    }
   },
   {
    "date": "2026-12-05",
-   "nav": "nav/BRDC_20261205.rnx",
+   "nav": "brut/20261205/BRDC_20261205.rnx",
    "files": {
-    "BASE": "raw/20261205/BASE_20261205.ubx",
-    "STM1": "raw/20261205/STM1_20261205.ubx",
-    "STM2": "raw/20261205/STM2_20261205.ubx",
-    "STM3": "raw/20261205/STM3_20261205.ubx"
+    "BASE": "brut/20261205/BASE_20261205.ubx",
+    "STM1": "brut/20261205/STM1_20261205.ubx",
+    "STM2": "brut/20261205/STM2_20261205.ubx",
+    "STM3": "brut/20261205/STM3_20261205.ubx"
    }
   },
   {
    "date": "2026-12-06",
-   "nav": "nav/BRDC_20261206.rnx",
+   "nav": "brut/20261206/BRDC_20261206.rnx",
    "files": {
-    "BASE": "raw/20261206/BASE_20261206.ubx",
-    "STM1": "raw/20261206/STM1_20261206.ubx",
-    "STM2": "raw/20261206/STM2_20261206.ubx",
-    "STM3": "raw/20261206/STM3_20261206.ubx"
-   }
-  },
-  {
-   "date": "2026-12-07",
-   "nav": "nav/BRDC_20261207.rnx",
-   "files": {
-    "BASE": "raw/20261207/BASE_20261207.ubx",
-    "STM1": "raw/20261207/STM1_20261207.ubx",
-    "STM2": "raw/20261207/STM2_20261207.ubx",
-    "STM3": "raw/20261207/STM3_20261207.ubx"
-   }
-  },
-  {
-   "date": "2026-12-08",
-   "nav": "nav/BRDC_20261208.rnx",
-   "files": {
-    "BASE": "raw/20261208/BASE_20261208.ubx",
-    "STM1": "raw/20261208/STM1_20261208.ubx",
-    "STM2": "raw/20261208/STM2_20261208.ubx",
-    "STM3": "raw/20261208/STM3_20261208.ubx"
+    "BASE": "brut/20261206/BASE_20261206.ubx",
+    "STM1": "brut/20261206/STM1_20261206.ubx",
+    "STM2": "brut/20261206/STM2_20261206.ubx",
+    "STM3": "brut/20261206/STM3_20261206.ubx"
    }
   }
  ]

@@ -1,56 +1,176 @@
 #!/usr/bin/env python3
 """
-Récupère les nouveaux fichiers bruts publiés dans le canal Telegram privé (exécuté par GitHub Actions).
+Réception des fichiers bruts publiés dans le canal Telegram → docs/data/brut/AAAAMMJJ/
 
-Lecture avec un compte Telegram utilisateur DÉDIÉ au projet (bibliothèque Telethon) :
-un compte utilisateur peut parcourir tout l'historique du canal, sans la limite de 24 h des bots.
+Chaque message du canal porte UN fichier et une légende qui commence par le nom de la station :
+    fichier  STM1_20261125.ubx      légende  "STM1 2026-11-25 ..."
+    fichier  BRDC_20261125.rnx      légende  "NAV 2026-11-25 ..."   (navigation du jour, envoyée par la base)
+La station est lue dans la légende et contrôlée avec le nom du fichier.
 
-Variables d'environnement (secrets GitHub) :
-  TG_API_ID, TG_API_HASH  identifiants d'application (https://my.telegram.org)
-  TG_SESSION              session Telethon sérialisée (voir scripts/telegram_session.py)
-  TG_CHANNEL              identifiant numérique du canal (ex. -1001234567890)
+Sources (choisie automatiquement dans cet ordre, ou forcée avec --source) :
+  bot         un bot « lecteur », administrateur du canal (secret TG_READER_TOKEN). Il lit les nouveaux
+              messages avec getUpdates. Telegram ne garde ces messages que 24 h : la récupération
+              quotidienne suffit, à condition qu'elle tourne chaque jour.
+              (Le bot qui ENVOIE ne peut pas servir de lecteur : un bot ne reçoit pas ses propres messages.)
+  telethon    un compte Telegram utilisateur dédié (TG_API_ID, TG_API_HASH, TG_SESSION) : lit tout l'historique.
+  simulation  canal simulé sim/canal_telegram/ (messages.json + fichiers), pour tester sans Telegram.
+              --par-jour N : ne « reçoit » que N nouvelles journées par exécution (arrivée progressive).
 
-Fichiers attendus dans le canal (envoyés par la base) :
-  <STATION>_AAAAMMJJ.ubx   ex. STM1_20261125.ubx, BASE_20261125.ubx
-  BRDC_AAAAMMJJ.rnx        navigation RINEX du jour
-Ils sont rangés dans docs/data/raw/AAAAMMJJ/ et docs/data/nav/. Le dernier message traité est
-mémorisé dans state.json pour ne télécharger que les nouveautés.
+Seuls les messages postérieurs au dernier message reçu (docs/data/telegram_etat.json) sont téléchargés.
+Un fichier déjà présent avec le même contenu (empreinte SHA-256) n'est pas réécrit.
 """
+import argparse
+import hashlib
 import json
 import os
 import re
-
-from telethon.sessions import StringSession
-from telethon.sync import TelegramClient
+import sys
+import urllib.request
+from datetime import datetime, timezone
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DATA = os.path.join(ROOT, "docs", "data")
-STATE = os.path.join(ROOT, "state.json")
+BRUT = os.path.join(ROOT, "docs", "data", "brut")
+ETAT = os.path.join(ROOT, "docs", "data", "telegram_etat.json")
+CANAL_SIM = os.path.join(ROOT, "sim", "canal_telegram")
+RE_OBS = re.compile(r"([A-Za-z0-9]+)_(\d{8})\.ubx")
+RE_NAV = re.compile(r"BRDC_(\d{8})\.rnx")
 
-state = json.load(open(STATE)) if os.path.exists(STATE) else {"last_id": 0}
-channel = int(os.environ["TG_CHANNEL"])
-new = 0
-with TelegramClient(StringSession(os.environ["TG_SESSION"]), int(os.environ["TG_API_ID"]),
-                    os.environ["TG_API_HASH"]) as client:
-    for msg in client.iter_messages(channel, min_id=state["last_id"], reverse=True):
-        state["last_id"] = max(state["last_id"], msg.id)
-        if not msg.document or not msg.file or not msg.file.name:
-            continue
-        name = msg.file.name
-        m_obs = re.fullmatch(r"([A-Za-z0-9]+)_(\d{8})\.ubx", name)
-        m_nav = re.fullmatch(r"BRDC_(\d{8})\.rnx", name)
-        if m_obs:
-            dest = os.path.join(DATA, "raw", m_obs.group(2), name)
-        elif m_nav:
-            dest = os.path.join(DATA, "nav", name)
-        else:
-            print(f"ignoré : {name}")
-            continue
-        os.makedirs(os.path.dirname(dest), exist_ok=True)
-        msg.download_media(file=dest)
-        new += 1
-        print(f"reçu : {name} ({msg.file.size} octets) -> {os.path.relpath(dest, ROOT)}")
 
-with open(STATE, "w") as f:
-    json.dump(state, f)
-print(f"{new} nouveau(x) fichier(s), dernier message {state['last_id']}")
+def charger_etat():
+    if os.path.exists(ETAT):
+        return json.load(open(ETAT))
+    return {"sources": {}, "recus": []}
+
+
+def classer(nom, legende):
+    """Retourne (dossier_jour, station) ou None si le fichier n'est pas attendu."""
+    m, n = RE_OBS.fullmatch(nom), RE_NAV.fullmatch(nom)
+    if not (m or n):
+        return None
+    jour, station = (m.group(2), m.group(1)) if m else (n.group(1), "NAV")
+    tete = (legende or "").split()[:1]
+    if tete and tete[0].upper() != station.upper():
+        print(f"  ⚠ légende « {tete[0]} » ≠ nom de fichier « {station} » : le nom de fichier fait foi")
+    return jour, station
+
+
+def ranger(etat, nom, legende, contenu, msg_id, date, source):
+    c = classer(nom, legende)
+    if not c:
+        print(f"  ignoré : {nom}")
+        return False
+    jour, station = c
+    dest = os.path.join(BRUT, jour, nom)
+    sha = hashlib.sha256(contenu).hexdigest()
+    if os.path.exists(dest) and hashlib.sha256(open(dest, "rb").read()).hexdigest() == sha:
+        print(f"  déjà présent : {nom}")
+        return False
+    os.makedirs(os.path.dirname(dest), exist_ok=True)
+    with open(dest, "wb") as f:
+        f.write(contenu)
+    etat["recus"].append({"message": msg_id, "date": date, "source": source, "station": station,
+                          "fichier": os.path.relpath(dest, os.path.join(ROOT, "docs", "data")),
+                          "octets": len(contenu), "sha256": sha})
+    print(f"  reçu : {nom} ({len(contenu)} o) → docs/data/brut/{jour}/")
+    return True
+
+
+# ---------------------------------------------------------------- sources
+def source_simulation(etat, par_jour):
+    st = etat["sources"].setdefault("simulation", {"dernier_message": 0})
+    msgs = json.load(open(os.path.join(CANAL_SIM, "messages.json")))["messages"]
+    nouveaux = [m for m in msgs if m["id"] > st["dernier_message"]]
+    if par_jour:
+        jours = []
+        for m in nouveaux:
+            j = m["caption"].split()[1]
+            if j not in jours:
+                jours.append(j)
+        garder = set(jours[:par_jour])
+        nouveaux = [m for m in nouveaux if m["caption"].split()[1] in garder]
+    n = 0
+    for m in nouveaux:
+        contenu = open(os.path.join(CANAL_SIM, m["file"]), "rb").read()
+        n += ranger(etat, m["file"], m["caption"], contenu, m["id"], m["date"], "simulation")
+        st["dernier_message"] = m["id"]
+    return n
+
+
+def api(token, methode, **params):
+    url = f"https://api.telegram.org/bot{token}/{methode}"
+    data = json.dumps(params).encode()
+    req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        rep = json.load(r)
+    if not rep.get("ok"):
+        raise RuntimeError(f"{methode} : {rep}")
+    return rep["result"]
+
+
+def source_bot(etat):
+    token, canal = os.environ["TG_READER_TOKEN"], int(os.environ["TG_CHANNEL"])
+    st = etat["sources"].setdefault("bot", {"offset": 0})
+    n = 0
+    while True:
+        maj = api(token, "getUpdates", offset=st["offset"], timeout=0, allowed_updates=["channel_post"])
+        if not maj:
+            break
+        for u in maj:
+            st["offset"] = u["update_id"] + 1
+            p = u.get("channel_post")
+            if not p or p["chat"]["id"] != canal or "document" not in p:
+                continue
+            doc = p["document"]
+            if doc.get("file_size", 0) > 20 * 1024 * 1024:
+                print(f"  ⚠ {doc.get('file_name')} > 20 Mo : non téléchargeable par un bot")
+                continue
+            chemin = api(token, "getFile", file_id=doc["file_id"])["file_path"]
+            with urllib.request.urlopen(f"https://api.telegram.org/file/bot{token}/{chemin}", timeout=120) as r:
+                contenu = r.read()
+            date = datetime.fromtimestamp(p["date"], timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            n += ranger(etat, doc.get("file_name", ""), p.get("caption", ""), contenu, p["message_id"], date, "bot")
+    return n
+
+
+def source_telethon(etat):
+    from telethon.sessions import StringSession
+    from telethon.sync import TelegramClient
+    st = etat["sources"].setdefault("telethon", {"dernier_message": 0})
+    canal = int(os.environ["TG_CHANNEL"])
+    n = 0
+    with TelegramClient(StringSession(os.environ["TG_SESSION"]), int(os.environ["TG_API_ID"]),
+                        os.environ["TG_API_HASH"]) as client:
+        for msg in client.iter_messages(canal, min_id=st["dernier_message"], reverse=True):
+            st["dernier_message"] = max(st["dernier_message"], msg.id)
+            if not msg.document or not msg.file or not msg.file.name:
+                continue
+            contenu = msg.download_media(file=bytes)
+            n += ranger(etat, msg.file.name, msg.message, contenu, msg.id,
+                        msg.date.strftime("%Y-%m-%dT%H:%M:%SZ"), "telethon")
+    return n
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--source", choices=["auto", "bot", "telethon", "simulation"], default="auto")
+    ap.add_argument("--par-jour", type=int, default=0, help="simulation : nombre de journées reçues par exécution (0 = tout)")
+    a = ap.parse_args()
+    src = a.source
+    if src == "auto":
+        src = ("bot" if os.environ.get("TG_READER_TOKEN") else
+               "telethon" if os.environ.get("TG_SESSION") else "simulation")
+    print(f"Source : {src}")
+    etat = charger_etat()
+    n = {"bot": source_bot, "telethon": source_telethon}.get(src, None)
+    n = n(etat) if n else source_simulation(etat, a.par_jour)
+    etat["derniere_recuperation"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    with open(ETAT, "w") as f:
+        json.dump(etat, f, indent=1, ensure_ascii=False)
+    print(f"{n} nouveau(x) fichier(s)")
+    if os.environ.get("GITHUB_OUTPUT"):
+        with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+            f.write(f"nouveaux={n}\n")
+
+
+if __name__ == "__main__":
+    sys.exit(main())

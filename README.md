@@ -1,59 +1,55 @@
 # Surveillance GNSS low-cost d'un glissement de terrain
 
-Chaîne de traitement complète pour un réseau de stations GNSS bas coût (u-blox ZED-F9P) qui suit les
-déplacements d'un glissement lent (région du Schwarzsee, FR) :
+Traitement automatique des fichiers bruts ZED-F9P (base + 3 stations mobiles) :
 
-**stations mobiles → LoRa → base → 4G → canal Telegram privé → GitHub Actions → résultats sur GitHub Pages**
+**canal Telegram → `docs/data/brut/` → calcul des sessions nouvelles → `resultats/resultats_GNSS.xlsx` + site**
 
-Site : <https://aubin44.github.io/GNSS/> (démarche, résultats, précision, problèmes rencontrés, traitement en direct)
+Site : <https://aubin44.github.io/gnss/> · Excel : [`resultats/resultats_GNSS.xlsx`](resultats/resultats_GNSS.xlsx)
 
-> ⚠️ Les données du dépôt sont **simulées** : fichiers binaires UBX-RXM-RAWX au format exact d'un ZED-F9P,
-> mais au contenu synthétique, générés avec une vérité terrain connue pour valider la chaîne.
+> Les séries sont **simulées** (fichiers UBX-RXM-RAWX au format exact d'un ZED-F9P, vérité connue :
+> STM1 5 mm/j, STM2 1 mm/j, STM3 10 mm/j). La lecture de **vrais** fichiers ZED-F9P est validée à part
+> (`docs/data/reel/`, enregistrements de [nekosaif/mtrtk](https://github.com/nekosaif/mtrtk), licence MIT).
 
-## Jeu de test
+## Fonctionnement quotidien (`.github/workflows/traitement.yml`, 04:00 UTC = 05:00 en hiver)
 
-| Station | Vitesse simulée | Direction | Vitesse retrouvée (14 j) |
-|---|---|---|---|
-| BASE | stable | – | – |
-| STM1 | 5 mm/j | 200° | 5,19 ± 0,14 mm/j |
-| STM2 | 1 mm/j | 215° | 1,34 ± 0,12 mm/j |
-| STM3 | 10 mm/j | 190° | 10,18 ± 0,14 mm/j |
+1. **Réception** `scripts/telegram_fetch.py` : lit les nouveaux messages du canal (un fichier par message,
+   légende `STM1 2026-12-08 …`), range chaque fichier dans `docs/data/brut/AAAAMMJJ/`, journal dans
+   `docs/data/telegram_etat.json`. Sans secret Telegram, il lit le canal simulé `sim/canal_telegram/`
+   (une journée de plus à chaque exécution planifiée).
+2. **Inventaire** `scripts/build_manifest.py` → `docs/data/manifest.json` (base : `config/reseau.json`).
+3. **Calcul incrémental** `scripts/process.mjs` : `docs/data/registre_traitement.json` garde l'empreinte
+   SHA-256 de chaque session (fichiers + paramètres + moteur). Session inchangée = pas de recalcul ;
+   `--force` (ou la case « Recalculer » du lancement manuel) recalcule tout.
+4. **Validation sur fichiers réels** `scripts/validate_real.mjs`.
+5. **Export** `scripts/export_excel.py` → `resultats/resultats_GNSS.xlsx` (Synthèse, Sessions, une feuille
+   par station, Validation réelle), puis commit automatique.
 
-Sessions statiques d'une heure par jour (01:00–02:00 GPST, 30 s) du 25.11 au 08.12.2026.
-Erreur par session fixée par rapport à la vérité : ≈ 3 mm en horizontal, ≈ 2 cm en vertical.
-Cinq problèmes sont injectés volontairement (session écourtée, masque à 35°, fichier manquant,
-saut de cycle, bruit ×4) ; leur effet est décrit sur le site.
+## Telegram
+
+| Secret GitHub (Settings › Secrets and variables › Actions) | Rôle |
+|---|---|
+| `TG_CHANNEL` | identifiant numérique du canal privé (`-100…`) |
+| `TG_BOT_TOKEN` | bot **émetteur** (celui de la base), admin du canal — workflow « Envoi test vers Telegram » |
+| `TG_READER_TOKEN` | bot **lecteur**, admin du canal (un bot ne reçoit pas ses propres messages) |
+| ou `TG_API_ID`, `TG_API_HASH`, `TG_SESSION` | lecture par un compte Telegram dédié (Telethon) à la place du bot lecteur |
+
+Le bot lecteur utilise `getUpdates` : Telegram ne garde les messages que 24 h, d'où la lecture quotidienne
+(fichiers ≤ 20 Mo). Le compte Telethon lit tout l'historique.
+
+Essai complet : Actions › « Envoi test vers Telegram » (date 2026-12-08) puis Actions › « Traitement GNSS
+quotidien » › Run workflow.
 
 ## Structure
 
 ```
-sim/generate_dataset.py      simulateur des fichiers bruts (UBX + navigation RINEX + vérité)
-docs/                        site GitHub Pages
-  index.html, css/, img/
-  js/gnss-core.js            moteur de calcul (UBX, éphémérides, SPP, doubles différences, LAMBDA)
-  js/series.js               séries temporelles, vitesses, comparaison à la vérité
-  js/worker.js, js/app.js    traitement en direct dans le navigateur + affichage
-  vendor/chart.umd.js        Chart.js 4.4.4 (licence MIT)
-  data/raw/AAAAMMJJ/*.ubx    fichiers bruts des stations
-  data/nav/BRDC_*.rnx        navigation RINEX 3.04 (un fichier par jour)
-  data/manifest.json         inventaire des sessions + coordonnées de la base
-  data/results.json, resultats.csv   résultats publiés
-  data/truth.json            vérité terrain (simulation uniquement)
-scripts/process.mjs          traitement de toutes les sessions (Node.js, utilisé par Actions)
-scripts/build_manifest.py    reconstruit manifest.json depuis docs/data/raw et docs/data/nav
-scripts/telegram_fetch.py    lecture du canal Telegram (Telethon, compte dédié)
-scripts/telegram_upload.py   publication des fichiers de test dans le canal (API Bot)
-scripts/telegram_session.py  création de la session Telethon (une fois, en local)
-.github/workflows/traitement.yml   toutes les 6 h + manuel + à chaque nouvelle donnée
-```
-
-## Utilisation locale
-
-```bash
-python3 sim/generate_dataset.py      # régénère le jeu de test (numpy)
-python3 scripts/build_manifest.py
-node scripts/process.mjs             # ≈ 10 s pour 42 sessions
-python3 -m http.server -d docs 8000  # puis http://localhost:8000
+config/reseau.json                 coordonnées de la base, stations
+sim/generate_dataset.py            simulateur → sim/canal_telegram/ (fichiers + messages.json)
+docs/data/brut/AAAAMMJJ/           fichiers bruts reçus (UBX + navigation RINEX)
+docs/data/reel/                    vrais fichiers ZED-F9P (validation)
+docs/data/registre_traitement.json sessions déjà traitées
+docs/data/results.json, resultats.csv, validation_reelle.json
+docs/js/gnss-core.js               moteur (UBX, SFRBX, éphémérides, SPP, doubles différences, LAMBDA)
+resultats/resultats_GNSS.xlsx      export Excel
 ```
 
 ## Méthode de calcul (`docs/js/gnss-core.js`)
@@ -68,27 +64,20 @@ python3 -m http.server -d docs 8000  # puis http://localhost:8000
 7. LAMBDA (portage de `lambda.c` de RTKLIB) : solution fixée si ratio ≥ 3.
 8. Déplacements ENU par rapport à la moyenne des 3 premières sessions fixées ; vitesses par régression pondérée.
 
-## Brancher de vraies données
+## Brancher la vraie base
 
-1. Créer un bot « station » (@BotFather), l'ajouter comme administrateur d'un canal privé.
-2. Sur un compte Telegram **dédié** : `python3 scripts/telegram_session.py` → copier la session.
-3. Secrets du dépôt (Settings › Secrets › Actions) : `TG_API_ID`, `TG_API_HASH`, `TG_SESSION`, `TG_CHANNEL`.
-4. La base publie `STATION_AAAAMMJJ.ubx` et `BRDC_AAAAMMJJ.rnx` dans le canal.
-5. Mettre les coordonnées ECEF de la base dans `docs/data/manifest.json`, supprimer les données simulées
-   et `truth.json`.
-
-Pour tester la chaîne Telegram avec le jeu simulé :
-`TG_BOT_TOKEN=… TG_CHANNEL=… python3 scripts/telegram_upload.py --date 20261125`.
+Mettre les coordonnées ECEF de la base dans `config/reseau.json`, vider `docs/data/brut/`,
+`docs/data/registre_traitement.json` et `docs/data/telegram_etat.json`, supprimer `docs/data/truth.json`.
 
 ## Limites connues
 
 - GPS uniquement (L1 C/A + L2C) ; Galileo/BeiDou à ajouter pour de vraies données.
-- La navigation doit être fournie en RINEX (le décodage des trames UBX-RXM-SFRBX n'est pas encore fait).
+- Le calcul RTK lit la navigation en RINEX ; le décodage UBX-RXM-SFRBX existe (`parseUBXNav`) et sert à la validation réelle.
 - Pas de modèle de variation de centre de phase d'antenne (utiliser la même antenne partout).
 - Résultats à recouper avec RTKLIB demo5 avant déploiement :
   ```bash
-  convbin -r ubx -o STM1.obs docs/data/raw/20261125/STM1_20261125.ubx
-  convbin -r ubx -o BASE.obs docs/data/raw/20261125/BASE_20261125.ubx
-  rnx2rtkp -p 3 -f 2 -m 15 -o STM1.pos STM1.obs BASE.obs docs/data/nav/BRDC_20261125.rnx
+  convbin -r ubx -o STM1.obs docs/data/brut/20261125/STM1_20261125.ubx
+  convbin -r ubx -o BASE.obs docs/data/brut/20261125/BASE_20261125.ubx
+  rnx2rtkp -p 3 -f 2 -m 15 -o STM1.pos STM1.obs BASE.obs docs/data/brut/20261125/BRDC_20261125.rnx
   ```
 - Dans un dépôt public, GitHub désactive les workflows planifiés après 60 jours sans activité.

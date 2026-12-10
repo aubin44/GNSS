@@ -1,0 +1,23 @@
+name: Envoi test vers Telegram
+
+# Publie dans le canal, avec le bot « émetteur », les fichiers d'une journée du canal simulé
+# (comme le ferait la base). Le traitement quotidien les récupère ensuite avec le bot « lecteur ».
+on:
+  workflow_dispatch:
+    inputs:
+      date:
+        description: "Journée à envoyer (AAAA-MM-JJ), ex. 2026-12-08"
+        required: true
+        default: "2026-12-08"
+
+jobs:
+  envoi:
+    runs-on: ubuntu-latest
+    env:
+      TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+      TG_CHANNEL: ${{ secrets.TG_CHANNEL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: python scripts/telegram_upload.py --date ${{ inputs.date }}

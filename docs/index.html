@@ -3,175 +3,96 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Surveillance GNSS low-cost d'un glissement — banc d'essai</title>
-<meta name="description" content="Chaîne de traitement GNSS base–mobile (ZED-F9P, LoRa, Telegram, GitHub Actions) testée sur 14 jours de fichiers bruts simulés.">
+<title>GNSS Schwarzsee — traitement et précision</title>
+<meta name="description" content="Traitement automatique des fichiers bruts ZED-F9P (base–mobile) et précision obtenue.">
+<link rel="icon" href="img/logo.svg" type="image/svg+xml">
 <link rel="stylesheet" href="css/style.css">
 <script src="vendor/chart.umd.js"></script>
 </head>
 <body>
-<header class="hero">
-  <div class="wrap">
-    <div class="kicker">Glissement de terrain · Schwarzsee (FR) · banc d'essai du traitement</div>
-    <h1>Surveillance GNSS low-cost : de la donnée brute au déplacement millimétrique</h1>
-    <p>Trois stations mobiles (ZED-F9P) mesurent chaque jour leur position par rapport à une base stable. Les fichiers bruts
-      transitent par LoRa puis Telegram, et GitHub Actions calcule les déplacements. Cette page présente la démarche,
-      les résultats sur 14 jours, la précision obtenue et les problèmes rencontrés, et permet de relancer tout le traitement en direct.</p>
-    <span class="badge">Données de test simulées : fichiers UBX au format réel, contenu synthétique</span>
+<header class="hero"><div class="wrap">
+  <div class="brand"><img src="img/logo.svg" alt="" width="56" height="56"><div>
+    <div class="kicker">Glissement du Schwarzsee · réseau GNSS low-cost</div>
+    <h1>Traitement et précision</h1></div></div>
+  <div class="kpis" id="kpis"></div>
+  <div class="dl">
+    <a class="btn" href="https://github.com/aubin44/gnss/raw/main/resultats/resultats_GNSS.xlsx">Télécharger l'Excel</a>
+    <a class="btn ghost" href="data/resultats.csv">CSV</a>
+    <a class="btn ghost" href="https://github.com/aubin44/gnss/tree/main/docs/data/brut">Fichiers bruts</a>
   </div>
-</header>
+  <span class="badge">Séries : données simulées au format ZED-F9P · Lecture validée sur de vrais fichiers ZED-F9P</span>
+</div></header>
 <nav class="top"><div class="wrap">
-  <a href="#resume">Résumé</a><a href="#demarche">Démarche</a><a href="#donnees">Données de test</a><a href="#traitement">Traitement</a>
-  <a href="#resultats">Résultats</a><a href="#precision">Précision</a><a href="#problemes">Problèmes</a><a href="#live">Traitement en direct</a><a href="#exploitation">Exploitation</a>
+  <a href="#chaine">Chaîne</a><a href="#resultats">Résultats</a><a href="#precision">Précision</a><a href="#reel">Fichiers réels</a><a href="#live">Recalcul</a>
 </div></nav>
 
-<section id="resume"><div class="wrap">
-  <h2>Résumé</h2>
-  <p class="lead">Vitesses de déplacement retrouvées par le traitement automatique, comparées aux vitesses imposées dans la simulation.</p>
-  <div class="grid g3" id="summaryCards"></div>
-  <p class="lead" id="summaryNote" style="margin-top:1rem"></p>
+<section id="chaine"><div class="wrap">
+  <h2>Chaîne de traitement</h2>
+  <ol class="flow">
+    <li><b>Réception</b><span>Canal Telegram : un fichier par message, légende « STM1 2026-12-08 … »</span></li>
+    <li><b>Archivage</b><span><code>docs/data/brut/AAAAMMJJ/</code> — fichiers UBX + navigation du jour</span></li>
+    <li><b>Tri</b><span>Registre SHA-256 : une session déjà traitée n'est pas recalculée</span></li>
+    <li><b>Calcul</b><span>Doubles différences code + phase L1/L2, ambiguïtés LAMBDA (ratio ≥ 3)</span></li>
+    <li><b>Sorties</b><span>Excel <code>resultats/</code>, CSV, cette page</span></li>
+  </ol>
+  <p class="meta" id="runMeta"></p>
+  <details><summary>Derniers fichiers reçus</summary><div class="tablewrap"><table id="recusTable"><thead><tr><th>Message</th><th>Reçu le</th><th>Station</th><th>Fichier</th><th class="num">Taille</th><th>Source</th></tr></thead><tbody></tbody></table></div></details>
 </div></section>
 
-<section id="demarche" class="alt"><div class="wrap">
-  <h2>Démarche</h2>
-  <p class="lead">Le réseau compte une station de base sur une zone stable et des stations mobiles posées sur le glissement.
-    Toutes mesurent en même temps une session statique d'une heure par jour ; seule la différence base–mobile est exploitée,
-    ce qui élimine les erreurs communes (orbites, horloges, atmosphère).</p>
-  <figure><img src="img/site_architecture.png" alt="Architecture : stations mobiles, liaison LoRa, base 4G, canal Telegram, GitHub Actions, résultats"><figcaption>Architecture du réseau</figcaption></figure>
-  <div class="steps">
-    <div class="card"><h4>Mesure</h4><p>Session statique 01:00–02:00 GPST, une époque toutes les 30 s, messages UBX-RXM-RAWX (pseudo-distances et phases L1/L2).</p></div>
-    <div class="card"><h4>Transfert</h4><p>Mobiles → base par LoRa (869,4–869,65 MHz), puis base → canal Telegram privé en 4G.</p></div>
-    <div class="card"><h4>Collecte</h4><p>Toutes les 6 h, GitHub Actions lit le canal (Telethon) et range les fichiers dans <code>docs/data/raw/</code>.</p></div>
-    <div class="card"><h4>Calcul</h4><p>Code JavaScript unique (<code>gnss-core.js</code>) : SPP, doubles différences, moindres carrés, LAMBDA.</p></div>
-    <div class="card"><h4>Contrôle</h4><p>Test du ratio LAMBDA ≥ 3, écarts-types, sauts de cycle, nombre de satellites.</p></div>
-    <div class="card"><h4>Publication</h4><p><code>results.json</code> et <code>resultats.csv</code> commités dans le dépôt ; cette page les affiche.</p></div>
-  </div>
-</div></section>
-
-<section id="donnees"><div class="wrap">
-  <h2>Données de test</h2>
-  <p class="lead">Aucun jeu de données réel d'un ZED-F9P ne suit exactement des vitesses connues de 1, 5 et 10 mm/jour. Pour vérifier la chaîne
-    de bout en bout avec une vérité connue, les fichiers bruts ont été <b>simulés</b> par <code>sim/generate_dataset.py</code> :
-    fichiers binaires UBX-RXM-RAWX identiques à ceux d'un ZED-F9P, accompagnés d'un fichier de navigation RINEX 3.04 par jour.</p>
-  <div class="grid g2">
-    <div class="tablewrap"><table id="stationsTable"><thead><tr><th>Station</th><th class="num">Vitesse simulée</th><th class="num">Direction</th><th class="num">Distance à la base</th></tr></thead><tbody></tbody></table></div>
-    <div class="card">
-      <h4>Modèle de simulation</h4>
-      <ul class="clean" style="margin:.2rem 0 0;color:var(--muted);font-size:.93rem">
-        <li>Constellation GPS synthétique (31 satellites, orbites képlériennes), signaux L1 C/A et L2C.</li>
-        <li>Horloges récepteur (±0,2 ms) et satellites, troposphère de Saastamoinen + résidu humide aléatoire (σ 4 mm au zénith par station et par jour).</li>
-        <li>Ionosphère à couche mince avec léger gradient, multitrajets sinusoïdaux, bruit dépendant de l'élévation (phase ≈ 1,5 mm, code ≈ 25 cm au zénith).</li>
-        <li>Ambiguïtés entières aléatoires ; tassement vertical égal à 30 % du déplacement horizontal.</li>
-        <li>14 sessions du 25.11 au 08.12.2026, 4 stations, 55 fichiers UBX (≈ 4,5 Mo).</li>
-      </ul>
-    </div>
-  </div>
-  <h3>Problèmes injectés volontairement</h3>
-  <div class="tablewrap"><table id="scenarioTable"><thead><tr><th>Date</th><th>Station</th><th>Problème simulé</th><th>Comportement du traitement</th></tr></thead><tbody></tbody></table></div>
-</div></section>
-
-<section id="traitement" class="alt"><div class="wrap">
-  <h2>Traitement</h2>
-  <p class="lead">Le même code tourne dans GitHub Actions (Node.js) et dans votre navigateur (bouton <a href="#live">Traitement en direct</a>).
-    Il n'utilise aucune bibliothèque externe ; ses résultats sont à recouper avec RTKLIB (voir <a href="#exploitation">Exploitation</a>).</p>
-  <figure><img src="img/site_chaine.png" alt="Chaîne de traitement dans GitHub Actions"><figcaption>Chaîne de traitement planifiée</figcaption></figure>
-  <div class="grid g2">
-    <div class="card"><h4>1. Lecture des fichiers bruts</h4><p>Décodage des trames UBX (contrôle de la somme de Fletcher), extraction des pseudo-distances, phases, C/N0 et temps de verrouillage par satellite et par signal.</p></div>
-    <div class="card"><h4>2. Positionnement par code (SPP)</h4><p>À chaque époque : horloge de la base (position connue) et position/horloge approchées du mobile, à quelques mètres près.</p></div>
-    <div class="card"><h4>3. Sauts de cycle</h4><p>Nouvel arc de phase si le temps de verrouillage du récepteur repart à zéro ou si la combinaison géométrie-libre L1−L2 saute de plus de 5 cm.</p></div>
-    <div class="card"><h4>4. Doubles différences</h4><p>Différences base–mobile puis entre satellites (référence : le plus longtemps visible). Covariances corrélées, pondération selon l'élévation, masque 15°.</p></div>
-    <div class="card"><h4>5. Moindres carrés statiques</h4><p>Une position par session + une ambiguïté par satellite, fréquence et arc, estimées sur toute l'heure (solution flottante).</p></div>
-    <div class="card"><h4>6. Ambiguïtés entières (LAMBDA)</h4><p>Décorrélation et recherche entière (portage de RTKLIB). Solution fixée si ratio ≥ 3, sinon solution flottante signalée.</p></div>
-  </div>
-</div></section>
-
-<section id="resultats"><div class="wrap">
+<section id="resultats" class="alt"><div class="wrap">
   <h2>Résultats</h2>
-  <p class="lead" id="resultsMeta">Chargement…</p>
+  <div class="tablewrap"><table id="rateTable"><thead><tr><th>Station</th><th class="num">Vitesse H</th><th class="num">Azimut</th><th class="num">Vitesse U</th><th class="num">Déplacement cumulé H</th><th class="num">Sessions fixées</th><th class="num">Vitesse simulée</th></tr></thead><tbody></tbody></table></div>
   <div class="tabs" id="stationTabs"></div>
   <div class="grid g2">
-    <div class="card"><h4>Déplacement horizontal dans la direction de la pente (mm)</h4><div class="chartbox"><canvas id="chartH"></canvas></div></div>
-    <div class="card"><h4>Déplacement vertical (mm)</h4><div class="chartbox"><canvas id="chartU"></canvas></div></div>
+    <div class="card"><h4>Déplacement horizontal dans la direction du mouvement</h4><div class="chartbox"><canvas id="chartH"></canvas></div></div>
+    <div class="card"><h4>Déplacement vertical</h4><div class="chartbox"><canvas id="chartU"></canvas></div></div>
   </div>
-  <p style="color:var(--muted);font-size:.9rem">Points : solutions journalières (vert : fixée, orange : flottante, exclue des vitesses). Trait pointillé : vérité de la simulation. Référence : moyenne des 3 premières sessions fixées.</p>
-  <details><summary>Détail des sessions de la station sélectionnée</summary>
-    <div class="tablewrap"><table id="sessionsTable"><thead><tr><th>Date</th><th>Statut</th><th class="num">Ratio</th><th class="num">dE</th><th class="num">dN</th><th class="num">dU</th><th class="num">σE/σN/σU</th><th class="num">Époques</th><th class="num">Sat.</th><th>Remarque</th></tr></thead><tbody></tbody></table></div>
-  </details>
-  <p><a href="data/resultats.csv">Télécharger resultats.csv</a> · <a href="data/results.json">results.json</a></p>
+  <details><summary>Détail des sessions</summary><div class="tablewrap"><table id="sessionsTable"><thead><tr><th>Date</th><th>Statut</th><th class="num">Ratio</th><th class="num">dE</th><th class="num">dN</th><th class="num">dU (mm)</th><th class="num">σ E/N/U (mm)</th><th class="num">Sat.</th><th>Remarque</th></tr></thead><tbody></tbody></table></div></details>
 </div></section>
 
-<section id="precision" class="alt"><div class="wrap">
+<section id="precision"><div class="wrap">
   <h2>Précision</h2>
-  <p class="lead">Comparaison des résultats avec la vérité terrain de la simulation (sessions fixées uniquement).</p>
-  <div class="tablewrap"><table id="precisionTable"><thead><tr>
-    <th>Station</th><th class="num">Vitesse estimée</th><th class="num">Vitesse vraie</th><th class="num">Écart</th>
-    <th class="num">Erreur RMS horizontale</th><th class="num">Erreur RMS verticale</th><th class="num">σ formel moyen (H / V)</th><th class="num">Sessions fixées</th>
-  </tr></thead><tbody></tbody></table></div>
-  <div class="grid g2" style="margin-top:18px">
-    <div class="card"><h4>Erreur journalière par rapport à la vérité (mm)</h4><div class="chartbox"><canvas id="chartErr"></canvas></div></div>
-    <div class="card"><h4>Lecture des résultats</h4>
-      <ul class="clean" style="color:var(--muted);font-size:.95rem;margin:.2rem 0 0">
-        <li><b>Horizontal</b> : erreur de l'ordre de 2 à 4 mm par session ; l'objectif de 1 cm est tenu avec marge.</li>
-        <li><b>Vertical</b> : erreur de l'ordre de 2 cm, dominée par la troposphère humide non modélisée entre stations d'altitudes différentes.</li>
-        <li><b>Vitesses</b> : retrouvées à quelques dixièmes de mm/jour près après 14 jours.</li>
-        <li><b>σ formels</b> : les écarts-types issus des moindres carrés (≈ 0,5 mm) sont trop optimistes d'un facteur 5 à 30 ; seule la répétabilité jour après jour donne la précision réelle.</li>
-      </ul>
-    </div>
+  <p class="lead">Chaque point = une session d'une heure. Cercles : 2,5 · 5 · 10 mm ; trait plein : 95 % des sessions.
+    <span class="seg" id="tgtMode"><button data-m="truth" class="on">Écart à la vérité</button><button data-m="trend">Écart à la tendance</button></span></p>
+  <div class="grid g3" id="targets"></div>
+  <div class="tablewrap" style="margin-top:18px"><table id="precisionTable"><thead><tr><th>Station</th><th class="num">RMS H</th><th class="num">95 % H</th><th class="num">RMS U</th><th class="num">σ formel H / U</th><th class="num">Erreur sur la vitesse</th></tr></thead><tbody></tbody></table></div>
+  <ul class="short">
+    <li><b>Horizontal : ≈ 3 mm</b> par session fixée. <b>Vertical : ≈ 2 cm</b> (troposphère résiduelle entre base et mobiles à altitudes différentes).</li>
+    <li>Les σ formels (≈ 0,5 mm) sont trop optimistes : la précision se lit sur la dispersion jour après jour.</li>
+    <li>Sessions non fixées (bruit élevé, fichier manquant) : signalées, exclues des vitesses.</li>
+  </ul>
+</div></section>
+
+<section id="reel" class="alt"><div class="wrap">
+  <h2>Validation sur de vrais fichiers ZED-F9P</h2>
+  <p class="lead" id="reelLead"></p>
+  <div class="grid g2">
+    <div class="card"><h4>Positionnement par code vs solution du récepteur</h4><div class="chartbox sq"><canvas id="chartReel"></canvas></div></div>
+    <div><div class="tablewrap"><table id="reelTable"><thead><tr><th>Fichier</th><th class="num">Époques</th><th class="num">Err. checksum</th><th class="num">Sat. GPS</th><th class="num">Éph.</th><th class="num">RMS H</th><th class="num">RMS U</th></tr></thead><tbody></tbody></table></div>
+      <div class="tablewrap" style="margin-top:14px"><table id="satTable"><thead><tr><th>Satellite</th><th class="num">Élévation</th><th class="num">Résidu de code</th></tr></thead><tbody></tbody></table></div></div>
   </div>
 </div></section>
 
-<section id="problemes"><div class="wrap">
-  <h2>Problèmes rencontrés</h2>
-  <p class="lead">Ce que le banc d'essai a mis en évidence, et ce qu'il faut en retenir pour le déploiement.</p>
-  <div class="grid g2" id="problemsGrid"></div>
-</div></section>
-
-<section id="live" class="alt"><div class="wrap">
-  <h2>Traitement en direct</h2>
-  <p class="lead">Relance l'intégralité du traitement dans votre navigateur : téléchargement des fichiers bruts, décodage UBX, calcul de chaque session,
-    séries temporelles et vitesses. Le calcul tourne dans un Web Worker, aucun serveur n'est sollicité.</p>
+<section id="live"><div class="wrap">
+  <h2>Recalcul en direct</h2>
   <div class="live">
-    <h3>Paramètres</h3>
-    <div>
-      <label>Stations
-        <select id="liveStations"><option value="STM1,STM2,STM3">Toutes</option><option value="STM1">STM1</option><option value="STM2">STM2</option><option value="STM3">STM3</option></select></label>
-      <label>Masque d'élévation
-        <select id="liveMask"><option>10</option><option selected>15</option><option>20</option><option>25</option></select> °</label>
-      <label>Ratio minimal
-        <select id="liveRatio"><option>2</option><option selected>3</option><option>5</option></select></label>
-    </div>
-    <div style="margin-top:18px;display:flex;gap:12px;flex-wrap:wrap">
-      <button class="btn" id="liveRun">Lancer le traitement</button>
-      <button class="btn ghost" id="liveReset" disabled>Revenir aux résultats publiés</button>
+    <div class="row">
+      <label>Stations <select id="liveStations"><option value="STM1,STM2,STM3">Toutes</option><option value="STM1">STM1</option><option value="STM2">STM2</option><option value="STM3">STM3</option></select></label>
+      <label>Masque <select id="liveMask"><option>10</option><option selected>15</option><option>20</option><option>25</option></select> °</label>
+      <label>Ratio min. <select id="liveRatio"><option>2</option><option selected>3</option><option>5</option></select></label>
+      <button class="btn" id="liveRun">Lancer</button>
+      <button class="btn ghost" id="liveReset" disabled>Résultats publiés</button>
     </div>
     <div class="progress"><div id="liveBar"></div></div>
     <div class="progress small"><div id="liveBar2"></div></div>
-    <div id="liveStatus">Prêt.</div>
-    <div id="liveLog"></div>
+    <div id="liveStatus">Tout le calcul tourne dans le navigateur à partir des fichiers bruts du dépôt.</div>
+    <details><summary>Journal</summary><div id="liveLog"></div></details>
     <div class="tablewrap"><table id="liveTable"><thead><tr><th>Date</th><th>Station</th><th>Statut</th><th class="num">Ratio</th><th class="num">E (m)</th><th class="num">N (m)</th><th class="num">U (m)</th><th class="num">Époques</th></tr></thead><tbody></tbody></table></div>
   </div>
 </div></section>
 
-<section id="exploitation"><div class="wrap">
-  <h2>Exploitation avec de vraies données</h2>
-  <div class="grid g2">
-    <div class="card"><h4>Arrivée des fichiers</h4><p>La base publie chaque fichier UBX dans un canal Telegram privé (bot « station », méthode <code>sendDocument</code>).
-      Le workflow <code>.github/workflows/traitement.yml</code> lit ce canal toutes les 6 h avec un compte Telegram dédié (Telethon),
-      range les fichiers dans <code>docs/data/raw/AAAAMMJJ/</code>, met à jour <code>manifest.json</code>, puis relance le calcul.</p></div>
-    <div class="card"><h4>Mise en route</h4><p>Ajouter les secrets <code>TG_API_ID</code>, <code>TG_API_HASH</code>, <code>TG_SESSION</code>, <code>TG_CHANNEL</code> ;
-      renseigner les coordonnées de la base dans <code>docs/data/manifest.json</code> ; supprimer <code>truth.json</code> (propre à la simulation).
-      Le script <code>scripts/telegram_upload.py</code> permet de poster les fichiers de test dans le canal pour essayer la chaîne complète.</p></div>
-  </div>
-  <h3>Validation croisée avec RTKLIB</h3>
-  <p>Les fichiers UBX et RINEX produits sont au format standard : ils peuvent être traités avec RTKLIB demo5 pour recouper ce moteur, par exemple :</p>
-<pre>convbin -r ubx -o STM1.obs docs/data/raw/20261125/STM1_20261125.ubx
-convbin -r ubx -o BASE.obs docs/data/raw/20261125/BASE_20261125.ubx
-rnx2rtkp -p 3 -f 2 -m 15 -o STM1.pos STM1.obs BASE.obs docs/data/nav/BRDC_20261125.rnx</pre>
-  <p style="color:var(--muted)">Cette comparaison n'a pas encore été faite : elle reste à réaliser avant le déploiement.</p>
-</div></section>
-
 <footer><div class="wrap">
-  Projet de surveillance GNSS low-cost — Vincent Vos · code : <a href="https://github.com/aubin44/GNSS">github.com/aubin44/GNSS</a> ·
-  <span id="footGen"></span>
+  Vincent Vos · <a href="https://github.com/aubin44/gnss">github.com/aubin44/gnss</a> · Calcul automatique chaque jour à 05:00 (heure suisse, hiver) · <span id="footGen"></span>
 </div></footer>
 <script type="module" src="js/app.js"></script>
 </body>

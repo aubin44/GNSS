@@ -1,0 +1,541 @@
+{
+ "sources": {
+  "simulation": {
+   "dernier_message": 59
+  }
+ },
+ "recus": [
+  {
+   "message": 1,
+   "date": "2026-11-25T02:15:00Z",
+   "source": "simulation",
+   "station": "NAV",
+   "fichier": "brut/20261125/BRDC_20261125.rnx",
+   "octets": 19286,
+   "sha256": "606dc97917be8669b131457e9580932e1303cc5bde5150724431754c2d8c1fa8"
+  },
+  {
+   "message": 2,
+   "date": "2026-11-25T02:16:00Z",
+   "source": "simulation",
+   "station": "BASE",
+   "fichier": "brut/20261125/BASE_20261125.ubx",
+   "octets": 87808,
+   "sha256": "a95122d56d2c4bf967e6690a03e81232fbbb1b829c6810238246a7d678395552"
+  },
+  {
+   "message": 3,
+   "date": "2026-11-25T02:17:00Z",
+   "source": "simulation",
+   "station": "STM1",
+   "fichier": "brut/20261125/STM1_20261125.ubx",
+   "octets": 87808,
+   "sha256": "6421e94a7d333cee6864c3ae92928d2f7582cacdfe1364f5d18384e796f1e4f0"
+  },
+  {
+   "message": 4,
+   "date": "2026-11-25T02:18:00Z",
+   "source": "simulation",
+   "station": "STM2",
+   "fichier": "brut/20261125/STM2_20261125.ubx",
+   "octets": 87808,
+   "sha256": "64e7bf1cc4a377b8783dd30f81e3c28f46aababe723a1c76d7788d9eb2815747"
+  },
+  {
+   "message": 5,
+   "date": "2026-11-25T02:19:00Z",
+   "source": "simulation",
+   "station": "STM3",
+   "fichier": "brut/20261125/STM3_20261125.ubx",
+   "octets": 87808,
+   "sha256": "4960d864b5fcccc3774cedac309da4b86356054e4b87b3bcd7f8b9b7e928292f"
+  },
+  {
+   "message": 6,
+   "date": "2026-11-26T02:15:00Z",
+   "source": "simulation",
+   "station": "NAV",
+   "fichier": "brut/20261126/BRDC_20261126.rnx",
+   "octets": 19286,
+   "sha256": "e941fb370017eaac025b68cfc2406a244d17be25626ba2c2190baac0e2ccb849"
+  },
+  {
+   "message": 7,
+   "date": "2026-11-26T02:16:00Z",
+   "source": "simulation",
+   "station": "BASE",
+   "fichier": "brut/20261126/BASE_20261126.ubx",
+   "octets": 87936,
+   "sha256": "847bb953507dedf2a18ec46ba6216102372ab2597b80cc5f6b596fa0b4948344"
+  },
+  {
+   "message": 8,
+   "date": "2026-11-26T02:17:00Z",
+   "source": "simulation",
+   "station": "STM1",
+   "fichier": "brut/20261126/STM1_20261126.ubx",
+   "octets": 87936,
+   "sha256": "e3846f947f7dbdef064beade1d3a3d0f07f801afa87ea31ba0256d0cdaca1b7e"
+  },
+  {
+   "message": 9,
+   "date": "2026-11-26T02:18:00Z",
+   "source": "simulation",
+   "station": "STM2",
+   "fichier": "brut/20261126/STM2_20261126.ubx",
+   "octets": 87936,
+   "sha256": "4610bf866811f79a031027b47445906b14b04367a934d9f12862945555f06c18"
+  },
+  {
+   "message": 10,
+   "date": "2026-11-26T02:19:00Z",
+   "source": "simulation",
+   "station": "STM3",
+   "fichier": "brut/20261126/STM3_20261126.ubx",
+   "octets": 87936,
+   "sha256": "ae69ff0e581501a4a48782ea1d5049f50b5904a4c9afb014c7ed404bf0c97d15"
+  },
+  {
+   "message": 11,
+   "date": "2026-11-27T02:15:00Z",
+   "source": "simulation",
+   "station": "NAV",
+   "fichier": "brut/20261127/BRDC_20261127.rnx",
+   "octets": 19286,
+   "sha256": "7d4ffc661caeb85408ea6c3c6a355f81c859532531fb3ad0dbd7be1b6b0b33a3"
+  },
+  {
+   "message": 12,
+   "date": "2026-11-27T02:16:00Z",
+   "source": "simulation",
+   "station": "BASE",
+   "fichier": "brut/20261127/BASE_20261127.ubx",
+   "octets": 88128,
+   "sha256": "c92da8aeb206d32e82c38a0168f2f7e095c558f13fbfe630b6682582759decb1"
+  },
+  {
+   "message": 13,
+   "date": "2026-11-27T02:17:00Z",
+   "source": "simulation",
+   "station": "STM1",
+   "fichier": "brut/20261127/STM1_20261127.ubx",
+   "octets": 88128,
+   "sha256": "f9d90df47e56fea6f96cb1602c567e4304bc686be807a911282a6d1ecf6807b2"
+  },
+  {
+   "message": 14,
+   "date": "2026-11-27T02:18:00Z",
+   "source": "simulation",
+   "station": "STM2",
+   "fichier": "brut/20261127/STM2_20261127.ubx",
+   "octets": 88128,
+   "sha256": "cf3d67959fa1c8b97a8e951a902aeebf500c2a138c27ca502dfaa4e1ab86605f"
+  },
+  {
+   "message": 15,
+   "date": "2026-11-27T02:19:00Z",
+   "source": "simulation",
+   "station": "STM3",
+   "fichier": "brut/20261127/STM3_20261127.ubx",
+   "octets": 34160,
+   "sha256": "6c59c56916059d4677c09e036692bb0cd6698da8289034a2e4962a9fe22ffe55"
+  },
+  {
+   "message": 16,
+   "date": "2026-11-28T02:15:00Z",
+   "source": "simulation",
+   "station": "NAV",
+   "fichier": "brut/20261128/BRDC_20261128.rnx",
+   "octets": 19286,
+   "sha256": "4a31acb8830e9c86d70eae0e32d68bcd6fe965f0c32f669c7068f977af66ab77"
+  },
+  {
+   "message": 17,
+   "date": "2026-11-28T02:16:00Z",
+   "source": "simulation",
+   "station": "BASE",
+   "fichier": "brut/20261128/BASE_20261128.ubx",
+   "octets": 88256,
+   "sha256": "62307efea2a30bbd14d54909844d37e91c3f6b82736c64426530cb15743ba56e"
+  },
+  {
+   "message": 18,
+   "date": "2026-11-28T02:17:00Z",
+   "source": "simulation",
+   "station": "STM1",
+   "fichier": "brut/20261128/STM1_20261128.ubx",
+   "octets": 88320,
+   "sha256": "3c56d46f50629ea4f441b6ec9e0bae51335faa57648162c2bd88db6a94e4d3c8"
+  },
+  {
+   "message": 19,
+   "date": "2026-11-28T02:18:00Z",
+   "source": "simulation",
+   "station": "STM2",
+   "fichier": "brut/20261128/STM2_20261128.ubx",
+   "octets": 88320,
+   "sha256": "d1f6db261efeeb7a7ab8c6dfc2df4ea8ef15931bea88a0bef5a5b2a72a348727"
+  },
+  {
+   "message": 20,
+   "date": "2026-11-28T02:19:00Z",
+   "source": "simulation",
+   "station": "STM3",
+   "fichier": "brut/20261128/STM3_20261128.ubx",
+   "octets": 88320,
+   "sha256": "da8bf3071f2d0234c7aa954ee80e81435a5a17de1e1b2febeb387f70a894f61b"
+  },
+  {
+   "message": 21,
+   "date": "2026-11-29T02:15:00Z",
+   "source": "simulation",
+   "station": "NAV",
+   "fichier": "brut/20261129/BRDC_20261129.rnx",
+   "octets": 19286,
+   "sha256": "fec200fc53d5a593a9b51ffe9ca1099d929c4c4efac89b43708d720358e3401d"
+  },
+  {
+   "message": 22,
+   "date": "2026-11-29T02:16:00Z",
+   "source": "simulation",
+   "station": "BASE",
+   "fichier": "brut/20261129/BASE_20261129.ubx",
+   "octets": 88640,
+   "sha256": "0e214c4db3e7d24ad07de34b0d47b622eea83fbe8a696ce990d17cab143fd6ca"
+  },
+  {
+   "message": 23,
+   "date": "2026-11-29T02:17:00Z",
+   "source": "simulation",
+   "station": "STM1",
+   "fichier": "brut/20261129/STM1_20261129.ubx",
+   "octets": 88640,
+   "sha256": "4b1986fe3e98d5c7a9ef60e699119eb4974d42a0f92358d9d33fa62ce78730a1"
+  },
+  {
+   "message": 24,
+   "date": "2026-11-29T02:18:00Z",
+   "source": "simulation",
+   "station": "STM2",
+   "fichier": "brut/20261129/STM2_20261129.ubx",
+   "octets": 88640,
+   "sha256": "0109bdf32f2d26ed2a26dd36dbb068a19c3209d531e861f5185af7009c9f1bc1"
+  },
+  {
+   "message": 25,
+   "date": "2026-11-29T02:19:00Z",
+   "source": "simulation",
+   "station": "STM3",
+   "fichier": "brut/20261129/STM3_20261129.ubx",
+   "octets": 88640,
+   "sha256": "103a809dd076314018f5004529ad738156ffcd7d23318e71ff6a3e4e734bd052"
+  },
+  {
+   "message": 26,
+   "date": "2026-11-30T02:15:00Z",
+   "source": "simulation",
+   "station": "NAV",
+   "fichier": "brut/20261130/BRDC_20261130.rnx",
+   "octets": 19286,
+   "sha256": "55db133d342716aab05417d2054167842122efac3aa195c9994405e6b2d46120"
+  },
+  {
+   "message": 27,
+   "date": "2026-11-30T02:16:00Z",
+   "source": "simulation",
+   "station": "BASE",
+   "fichier": "brut/20261130/BASE_20261130.ubx",
+   "octets": 88832,
+   "sha256": "e418a215a8b6e36014db5c6b70e01701aae76e1cc4e98f8b4630873836ce5210"
+  },
+  {
+   "message": 28,
+   "date": "2026-11-30T02:17:00Z",
+   "source": "simulation",
+   "station": "STM1",
+   "fichier": "brut/20261130/STM1_20261130.ubx",
+   "octets": 88896,
+   "sha256": "b9c7d1d9484802947efdf61d46c895b748d2874691a67fffda727cd0e70e8975"
+  },
+  {
+   "message": 29,
+   "date": "2026-11-30T02:18:00Z",
+   "source": "simulation",
+   "station": "STM2",
+   "fichier": "brut/20261130/STM2_20261130.ubx",
+   "octets": 88896,
+   "sha256": "11eac6dae37039d4d6b881b247e584b4f11669f07675897e5addbeb3d9df9162"
+  },
+  {
+   "message": 30,
+   "date": "2026-11-30T02:19:00Z",
+   "source": "simulation",
+   "station": "STM3",
+   "fichier": "brut/20261130/STM3_20261130.ubx",
+   "octets": 49856,
+   "sha256": "bb8c50768a972299a71e27f28ff092a14938708156a2f2d9ddc5d0c3de8c8d17"
+  },
+  {
+   "message": 31,
+   "date": "2026-12-01T02:15:00Z",
+   "source": "simulation",
+   "station": "NAV",
+   "fichier": "brut/20261201/BRDC_20261201.rnx",
+   "octets": 19286,
+   "sha256": "39ddd8e3cdaa81ff64ec52bcd144eef97e410e765af2837bd350e0f1ba2a1eba"
+  },
+  {
+   "message": 32,
+   "date": "2026-12-01T02:16:00Z",
+   "source": "simulation",
+   "station": "BASE",
+   "fichier": "brut/20261201/BASE_20261201.ubx",
+   "octets": 89024,
+   "sha256": "b986e02fd7780e88a47e1f168df516bb432ee04269aa82a7639ecf716c7f3bdb"
+  },
+  {
+   "message": 33,
+   "date": "2026-12-01T02:17:00Z",
+   "source": "simulation",
+   "station": "STM1",
+   "fichier": "brut/20261201/STM1_20261201.ubx",
+   "octets": 89088,
+   "sha256": "0964d22e2d052b763095be1da3a5eea6fb6b03b5962d32fc0d41af7f02900d47"
+  },
+  {
+   "message": 34,
+   "date": "2026-12-01T02:18:00Z",
+   "source": "simulation",
+   "station": "STM2",
+   "fichier": "brut/20261201/STM2_20261201.ubx",
+   "octets": 89088,
+   "sha256": "63f23e46da96c15d41116207516f621aae6fa17abf92800a93237ea9d37f71ba"
+  },
+  {
+   "message": 35,
+   "date": "2026-12-01T02:19:00Z",
+   "source": "simulation",
+   "station": "STM3",
+   "fichier": "brut/20261201/STM3_20261201.ubx",
+   "octets": 89088,
+   "sha256": "139f799562dfd92574dbccf17ac9c74dc8922357d504619e7b2fe11941278ca6"
+  },
+  {
+   "message": 36,
+   "date": "2026-12-02T02:15:00Z",
+   "source": "simulation",
+   "station": "NAV",
+   "fichier": "brut/20261202/BRDC_20261202.rnx",
+   "octets": 19286,
+   "sha256": "59d3819d0812d0e2e09f8871500b2c193b3de38f0ae0b77766c92e34698369fc"
+  },
+  {
+   "message": 37,
+   "date": "2026-12-02T02:16:00Z",
+   "source": "simulation",
+   "station": "BASE",
+   "fichier": "brut/20261202/BASE_20261202.ubx",
+   "octets": 89280,
+   "sha256": "48d2d660dbbd366d432f400685348733d49bd46118634a99c73d44c2a702f0f9"
+  },
+  {
+   "message": 38,
+   "date": "2026-12-02T02:17:00Z",
+   "source": "simulation",
+   "station": "STM1",
+   "fichier": "brut/20261202/STM1_20261202.ubx",
+   "octets": 89280,
+   "sha256": "35ba4e9b4aecdb6e26ef68ef4ddc7a7562ea146a2bb02a9391212a8a9a02a5b8"
+  },
+  {
+   "message": 39,
+   "date": "2026-12-02T02:18:00Z",
+   "source": "simulation",
+   "station": "STM2",
+   "fichier": "brut/20261202/STM2_20261202.ubx",
+   "octets": 89280,
+   "sha256": "304efa41ccc2b212471d1355882f04d67710ec14c701dc7af1a47a87856abfb6"
+  },
+  {
+   "message": 40,
+   "date": "2026-12-02T02:19:00Z",
+   "source": "simulation",
+   "station": "STM3",
+   "fichier": "brut/20261202/STM3_20261202.ubx",
+   "octets": 89216,
+   "sha256": "f730723b20340f50b4fdd688e453b6a85833748f0257f4eaca48e69cfa9f55b4"
+  },
+  {
+   "message": 41,
+   "date": "2026-12-03T02:15:00Z",
+   "source": "simulation",
+   "station": "NAV",
+   "fichier": "brut/20261203/BRDC_20261203.rnx",
+   "octets": 19286,
+   "sha256": "9f5f17ac315ef004772085d861a178acc2c7a572184a6f3281ce1d3fd25301d6"
+  },
+  {
+   "message": 42,
+   "date": "2026-12-03T02:16:00Z",
+   "source": "simulation",
+   "station": "BASE",
+   "fichier": "brut/20261203/BASE_20261203.ubx",
+   "octets": 89280,
+   "sha256": "93fb9af6c40a66cf9b293e8dba34bf154e728514e767fce80a96625bbcf8aebc"
+  },
+  {
+   "message": 43,
+   "date": "2026-12-03T02:17:00Z",
+   "source": "simulation",
+   "station": "STM1",
+   "fichier": "brut/20261203/STM1_20261203.ubx",
+   "octets": 89344,
+   "sha256": "8e98c7cbbc92a003e42c51253accc294f555f68662667221f23cf9523bd570eb"
+  },
+  {
+   "message": 44,
+   "date": "2026-12-03T02:19:00Z",
+   "source": "simulation",
+   "station": "STM3",
+   "fichier": "brut/20261203/STM3_20261203.ubx",
+   "octets": 89344,
+   "sha256": "38a1d5fe9adddda77cc7da009d744800be608f47f04a76d221dc2b1dc6e460fa"
+  },
+  {
+   "message": 45,
+   "date": "2026-12-04T02:15:00Z",
+   "source": "simulation",
+   "station": "NAV",
+   "fichier": "brut/20261204/BRDC_20261204.rnx",
+   "octets": 19286,
+   "sha256": "1aadf0c5495452ba3d1cd43d37f3fa49201fbd3131d49d573444f77290b79b09"
+  },
+  {
+   "message": 46,
+   "date": "2026-12-04T02:16:00Z",
+   "source": "simulation",
+   "station": "BASE",
+   "fichier": "brut/20261204/BASE_20261204.ubx",
+   "octets": 89472,
+   "sha256": "9f006fef0cf037845f71cc0e2921fcbbf4e7ea8a595969d76e7655e113b7bc84"
+  },
+  {
+   "message": 47,
+   "date": "2026-12-04T02:17:00Z",
+   "source": "simulation",
+   "station": "STM1",
+   "fichier": "brut/20261204/STM1_20261204.ubx",
+   "octets": 89472,
+   "sha256": "919bbd3773ca6a088099669dfc3a05a23716ba8feff076f5bd3cc693e9dbb39e"
+  },
+  {
+   "message": 48,
+   "date": "2026-12-04T02:18:00Z",
+   "source": "simulation",
+   "station": "STM2",
+   "fichier": "brut/20261204/STM2_20261204.ubx",
+   "octets": 89472,
+   "sha256": "c9b09935e34bdbf7d258103ef8551123c1673fc3ef75ded8b41f0a7500ad8b70"
+  },
+  {
+   "message": 49,
+   "date": "2026-12-04T02:19:00Z",
+   "source": "simulation",
+   "station": "STM3",
+   "fichier": "brut/20261204/STM3_20261204.ubx",
+   "octets": 89472,
+   "sha256": "e49e7e9cdaef0b481f77e25f2e832d80caf1011892d4541b57fa5fa180e45c08"
+  },
+  {
+   "message": 50,
+   "date": "2026-12-05T02:15:00Z",
+   "source": "simulation",
+   "station": "NAV",
+   "fichier": "brut/20261205/BRDC_20261205.rnx",
+   "octets": 19286,
+   "sha256": "7457be9c213fbd7db306e704b1292d5aca9c49d4c61dc51cc0459eac312ddcb9"
+  },
+  {
+   "message": 51,
+   "date": "2026-12-05T02:16:00Z",
+   "source": "simulation",
+   "station": "BASE",
+   "fichier": "brut/20261205/BASE_20261205.ubx",
+   "octets": 89664,
+   "sha256": "8a47a5c5a8f8def8bb791440ad73735593eee640e872e79f966ea6238c84a73b"
+  },
+  {
+   "message": 52,
+   "date": "2026-12-05T02:17:00Z",
+   "source": "simulation",
+   "station": "STM1",
+   "fichier": "brut/20261205/STM1_20261205.ubx",
+   "octets": 89664,
+   "sha256": "eac936f10940dad1e7d8e3d09ee89f948b8c6c41d6bbcccb14820110bae9f057"
+  },
+  {
+   "message": 53,
+   "date": "2026-12-05T02:18:00Z",
+   "source": "simulation",
+   "station": "STM2",
+   "fichier": "brut/20261205/STM2_20261205.ubx",
+   "octets": 89664,
+   "sha256": "e27b5fd385349731ce4dd2c9628b7469bb5fbad7ca1408d688f06e80dcff433f"
+  },
+  {
+   "message": 54,
+   "date": "2026-12-05T02:19:00Z",
+   "source": "simulation",
+   "station": "STM3",
+   "fichier": "brut/20261205/STM3_20261205.ubx",
+   "octets": 89664,
+   "sha256": "ae03a30a7df2da2077b814acdaa294639db75d52b50d0b9ebbe5adcf2c729f8d"
+  },
+  {
+   "message": 55,
+   "date": "2026-12-06T02:15:00Z",
+   "source": "simulation",
+   "station": "NAV",
+   "fichier": "brut/20261206/BRDC_20261206.rnx",
+   "octets": 19286,
+   "sha256": "101dc6a082bce3b9233092a8a81fc8605a9868de5b7d29f2a8233645a9380997"
+  },
+  {
+   "message": 56,
+   "date": "2026-12-06T02:16:00Z",
+   "source": "simulation",
+   "station": "BASE",
+   "fichier": "brut/20261206/BASE_20261206.ubx",
+   "octets": 88512,
+   "sha256": "c3e016a476b6ae1e06f1d539e3e4f686c39653ef2f3b7a7b0a854c33f7453e1b"
+  },
+  {
+   "message": 57,
+   "date": "2026-12-06T02:17:00Z",
+   "source": "simulation",
+   "station": "STM1",
+   "fichier": "brut/20261206/STM1_20261206.ubx",
+   "octets": 88512,
+   "sha256": "d915f37d70f23cd99f67beb2e132ddfc7319cc1057135823cac8752c271aca59"
+  },
+  {
+   "message": 58,
+   "date": "2026-12-06T02:18:00Z",
+   "source": "simulation",
+   "station": "STM2",
+   "fichier": "brut/20261206/STM2_20261206.ubx",
+   "octets": 88512,
+   "sha256": "22941f580f558e480f3d8163853f7ae0934fa73efe8cade64d6c14b16149f6e2"
+  },
+  {
+   "message": 59,
+   "date": "2026-12-06T02:19:00Z",
+   "source": "simulation",
+   "station": "STM3",
+   "fichier": "brut/20261206/STM3_20261206.ubx",
+   "octets": 88512,
+   "sha256": "62ed32713fd2cbfc959b58cfda0fa6a45a2ee6cf4b97a451d88015222daa3c2d"
+  }
+ ],
+ "derniere_recuperation": "2026-12-10T10:36:03Z"
+}

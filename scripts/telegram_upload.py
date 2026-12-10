@@ -4,9 +4,10 @@ Publie les fichiers de test dans le canal Telegram privé, comme le ferait la st
 Permet d'essayer toute la chaîne (Telegram -> GitHub Actions -> résultats) avec les données simulées.
 
 Prérequis : un bot créé avec @BotFather, ajouté comme administrateur du canal.
-  export TG_BOT_TOKEN="123456:ABC..."     # jeton du bot « station »
-  export TG_CHANNEL="-1001234567890"      # identifiant du canal privé
-  python3 scripts/telegram_upload.py [--date 20261125]
+  TG_BOT_TOKEN   jeton du bot « émetteur » (celui de la base)
+  TG_CHANNEL     identifiant numérique du canal privé (ex. -1001234567890)
+Ces valeurs sont des secrets GitHub ; le workflow « Envoi test vers Telegram » lance ce script.
+  python3 scripts/telegram_upload.py [--date 2026-11-25]
 
 Utilise uniquement la bibliothèque standard (méthode sendDocument de l'API Bot, 50 Mo max par fichier).
 """
@@ -18,7 +19,7 @@ import uuid
 import urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DATA = os.path.join(ROOT, "docs", "data")
+CANAL = os.path.join(ROOT, "sim", "canal_telegram")
 TOKEN = os.environ["TG_BOT_TOKEN"]
 CHAT = os.environ["TG_CHANNEL"]
 only = sys.argv[sys.argv.index("--date") + 1] if "--date" in sys.argv else None
@@ -42,13 +43,14 @@ def send(path, caption):
         raise RuntimeError(res)
 
 
-manifest = json.load(open(os.path.join(DATA, "manifest.json")))
-for s in manifest["sessions"]:
-    tag = s["date"].replace("-", "")
-    if only and tag != only:
+# Messages du canal simulé (même nom de fichier, même légende « STATION AAAA-MM-JJ ... » que la base)
+msgs = json.load(open(os.path.join(CANAL, "messages.json")))["messages"]
+envoyes = 0
+for m in msgs:
+    if only and m["caption"].split()[1] != only:
         continue
-    send(os.path.join(DATA, s["nav"]), json.dumps({"type": "nav", "date": s["date"]}))
-    for st, rel in s["files"].items():
-        send(os.path.join(DATA, rel), json.dumps({"st": st, "date": s["date"], "simulation": True}))
-        print(f"envoyé : {rel}")
-        time.sleep(1.2)   # limite de débit de l'API Bot
+    send(os.path.join(CANAL, m["file"]), m["caption"])
+    envoyes += 1
+    print(f"envoyé : {m['file']}  « {m['caption']} »")
+    time.sleep(1.5)  # limite Telegram ~20 messages/min dans un canal
+print(f"{envoyes} fichier(s) envoyé(s)")

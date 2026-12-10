@@ -29,7 +29,9 @@ from datetime import datetime, timedelta
 import numpy as np
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT = os.path.join(ROOT, "docs", "data")
+OUT = os.path.join(ROOT, "docs", "data")            # vérité terrain (évaluation uniquement)
+CANAL = os.path.join(ROOT, "sim", "canal_telegram")  # canal Telegram simulé : fichiers tels qu'envoyés par la base
+CONFIG = os.path.join(ROOT, "config", "reseau.json")
 
 C = 299792458.0
 MU = 3.986005e14
@@ -251,8 +253,15 @@ def gps_week_tow(dt):
 
 def main():
     rng = np.random.default_rng(SEED)
-    os.makedirs(os.path.join(OUT, "raw"), exist_ok=True)
-    os.makedirs(os.path.join(OUT, "nav"), exist_ok=True)
+    os.makedirs(CANAL, exist_ok=True)
+    os.makedirs(os.path.dirname(CONFIG), exist_ok=True)
+    messages = []
+
+    def post(fname, station, date, minute):
+        """Message du canal simulé : envoyé par la base après la session du jour."""
+        t = date + timedelta(hours=2, minutes=15 + minute)
+        messages.append({"id": len(messages) + 1, "date": t.strftime("%Y-%m-%dT%H:%M:00Z"), "file": fname,
+                         "caption": f"{station} {date.strftime('%Y-%m-%d')} session 01:00-02:00 GPST"})
     cons = make_constellation(rng)
 
     ref = {k: geodetic2ecef(v["lat"], v["lon"], v["h"]) for k, v in STATIONS.items()}
@@ -276,8 +285,9 @@ def main():
         toe = tow0 + 7200.0
         ephs = {prn: eph_for_day(b, week, toe, day) for prn, b in cons.items()}
         tag = date.strftime("%Y%m%d")
-        nav_name = f"nav/BRDC_{tag}.rnx"
-        rinex_nav(ephs, os.path.join(OUT, nav_name), date)
+        nav_name = f"BRDC_{tag}.rnx"
+        rinex_nav(ephs, os.path.join(CANAL, nav_name), date)
+        post(nav_name, "NAV", date, 0)
         sess = {"date": date.strftime("%Y-%m-%d"), "nav": nav_name, "files": {}}
         truth["sessions"][sess["date"]] = {}
 
@@ -356,16 +366,20 @@ def main():
                         meas.append({"prn": prn, "sig": sigid, "pr": pr, "cp": cp, "dop": -rdot / lam,
                                      "lock": lock_ms, "cno": cno - (3 if sig == "L2" else 0)})
                 buf += rawx(tow, week, meas)
-            fname = f"raw/{tag}/{st}_{tag}.ubx"
-            os.makedirs(os.path.join(OUT, "raw", tag), exist_ok=True)
-            with open(os.path.join(OUT, fname), "wb") as f:
+            fname = f"{st}_{tag}.ubx"
+            with open(os.path.join(CANAL, fname), "wb") as f:
                 f.write(buf)
+            post(fname, st, date, 1 + list(STATIONS).index(st))
             sess["files"][st] = fname
         manifest["sessions"].append(sess)
         print(date.strftime("%Y-%m-%d"), ", ".join(sorted(sess["files"])))
 
-    with open(os.path.join(OUT, "manifest.json"), "w") as f:
-        json.dump(manifest, f, indent=1)
+    reseau = {"description": "Configuration du réseau : coordonnées connues de la base (ECEF WGS84, m) et stations",
+              "base": manifest["base"], "stations": manifest["stations"], "interval": INTERVAL}
+    with open(CONFIG, "w") as f:
+        json.dump(reseau, f, indent=1)
+    with open(os.path.join(CANAL, "messages.json"), "w") as f:
+        json.dump({"description": "Canal Telegram simulé (ordre d'arrivée des messages)", "messages": messages}, f, indent=1)
     with open(os.path.join(OUT, "truth.json"), "w") as f:
         json.dump(truth, f, indent=1)
 

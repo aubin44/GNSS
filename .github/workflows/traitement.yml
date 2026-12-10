@@ -1,17 +1,22 @@
-name: Traitement GNSS
+name: Traitement GNSS quotidien
 
 on:
   schedule:
-    - cron: "0 */6 * * *"          # toutes les 6 h (UTC)
-  workflow_dispatch:                # lancement manuel depuis l'onglet Actions
+    - cron: "0 4 * * *"   # 04:00 UTC = 05:00 à Zurich en hiver (06:00 en été)
+  workflow_dispatch:
+    inputs:
+      retraiter:
+        description: "Recalculer toutes les sessions (ignorer le registre)"
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths:
-      - "docs/data/raw/**"
-      - "docs/data/nav/**"
       - "docs/js/gnss-core.js"
       - "docs/js/series.js"
-      - "scripts/**"
+      - "scripts/process.mjs"
+      - "scripts/export_excel.py"
+      - "config/**"
 
 permissions:
   contents: write
@@ -24,53 +29,36 @@ jobs:
   traitement:
     runs-on: ubuntu-latest
     env:
+      TG_CHANNEL: ${{ secrets.TG_CHANNEL }}
+      TG_READER_TOKEN: ${{ secrets.TG_READER_TOKEN }}
       TG_API_ID: ${{ secrets.TG_API_ID }}
       TG_API_HASH: ${{ secrets.TG_API_HASH }}
       TG_SESSION: ${{ secrets.TG_SESSION }}
-      TG_CHANNEL: ${{ secrets.TG_CHANNEL }}
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
+        with: { python-version: "3.12" }
       - uses: actions/setup-node@v4
-        with:
-          node-version: "20"
+        with: { node-version: "22" }
+      - run: pip install --quiet openpyxl ${{ env.TG_SESSION != '' && 'telethon' || '' }}
 
-      - name: Récupération des fichiers bruts depuis Telegram
-        if: env.TG_SESSION != ''
-        run: |
-          pip install --quiet telethon
-          python scripts/telegram_fetch.py
+      # 1. Réception : nouveaux messages du canal → docs/data/brut/AAAAMMJJ/
+      #    Sans secret Telegram : canal simulé, une journée « arrive » par exécution automatique (tout au lancement manuel).
+      - name: Réception des fichiers bruts (Telegram)
+        run: python scripts/telegram_fetch.py ${{ github.event_name != 'workflow_dispatch' && '--par-jour 1' || '' }}
 
-      - name: Mise à jour du manifeste
-        run: python scripts/build_manifest.py
+      # 2. Inventaire + calcul des seules sessions nouvelles ou modifiées
+      - run: python scripts/build_manifest.py
+      - name: Calcul des lignes de base (incrémental)
+        run: node scripts/process.mjs ${{ inputs.retraiter && '--force' || '' }}
+      - run: node scripts/validate_real.mjs
 
-      - name: Nouvelles données ?
-        id: changes
-        run: |
-          if [ "${{ github.event_name }}" != "schedule" ] || [ -n "$(git status --porcelain docs/data/raw docs/data/nav docs/data/manifest.json)" ]; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "Aucune nouvelle donnée : pas de recalcul."
-            echo "run=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Calcul des lignes de base
-        if: steps.changes.outputs.run == 'true'
-        run: node scripts/process.mjs
-
-      - name: Publication des résultats
-        if: steps.changes.outputs.run == 'true'
+      # 3. Export Excel + publication
+      - run: python scripts/export_excel.py
+      - name: Publication
         run: |
           git config user.name "gnss-bot"
           git config user.email "gnss-bot@users.noreply.github.com"
-          git add docs/data state.json 2>/dev/null || git add docs/data
-          if git diff --cached --quiet; then
-            echo "Rien à publier."
-          else
-            git commit -m "Traitement GNSS $(date -u +%Y-%m-%dT%H:%MZ)"
-            git push
-          fi
+          git add docs/data resultats
+          if git diff --cached --quiet; then echo "Rien de nouveau."; else
+            git commit -m "Traitement GNSS $(date -u +%Y-%m-%d)" && git push; fi

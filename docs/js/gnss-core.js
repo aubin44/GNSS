@@ -56,6 +56,71 @@ export function parseUBX(buffer) {
   return { epochs, badChecksums: bad };
 }
 
+// ------------------------------------------------------------------ UBX : navigation (SFRBX) et solution du récepteur (NAV-PVT)
+// Décode les sous-trames GPS LNAV 1-3 (IS-GPS-200) transmises dans UBX-RXM-SFRBX → éphémérides,
+// au même format que parseRinexNav. Permet de se passer du fichier RINEX de navigation.
+export function parseUBXNav(buffer) {
+  const u8 = new Uint8Array(buffer);
+  const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+  const sub = {}; // prn -> {1:[words],2:[...],3:[...]}
+  const ephs = {}, pvt = [];
+  let week = null;
+  const PI = 3.1415926535898;
+  const s = (v, n) => (v & (1 << (n - 1)) ? v - 2 ** n : v); // complément à deux
+  const bits = (w, from, len) => (w >>> (24 - from - len + 1)) & ((1 << len) - 1); // bits numérotés 1..24 (MSB = 1)
+  let i = 0;
+  while (i + 8 <= u8.length) {
+    if (u8[i] !== 0xb5 || u8[i + 1] !== 0x62) { i++; continue; }
+    const cls = u8[i + 2], id = u8[i + 3], len = dv.getUint16(i + 4, true);
+    if (i + 8 + len > u8.length) break;
+    let a = 0, b = 0;
+    for (let k = i + 2; k < i + 6 + len; k++) { a = (a + u8[k]) & 0xff; b = (b + a) & 0xff; }
+    if (a !== u8[i + 6 + len] || b !== u8[i + 7 + len]) { i += 2; continue; }
+    const p = i + 6;
+    if (cls === 0x02 && id === 0x15 && week === null) week = dv.getUint16(p + 8, true);
+    if (cls === 0x01 && id === 0x07) {
+      const flags = u8[p + 21];
+      if (flags & 1) pvt.push({ tow: dv.getUint32(p, true) / 1000, lon: dv.getInt32(p + 24, true) * 1e-7, lat: dv.getInt32(p + 28, true) * 1e-7,
+        h: dv.getInt32(p + 32, true) / 1000, fixType: u8[p + 20], numSV: u8[p + 23], hAcc: dv.getUint32(p + 40, true) / 1000 });
+    }
+    if (cls === 0x02 && id === 0x13 && u8[p] === 0 && u8[p + 4] === 10) {
+      const prn = u8[p + 1];
+      const w = []; for (let k = 0; k < 10; k++) w.push((dv.getUint32(p + 8 + 4 * k, true) >>> 6) & 0xffffff);
+      const sfid = (w[1] >>> 2) & 7;
+      if (sfid >= 1 && sfid <= 3) {
+        const st = (sub[prn] = sub[prn] || {});
+        st[sfid] = w;
+        if (st[1] && st[2] && st[3]) {
+          const [w1, w2, w3] = [st[1], st[2], st[3]];
+          const iode2 = bits(w2[2], 1, 8), iode3 = bits(w3[9], 1, 8), iodc8 = bits(w1[7], 1, 8);
+          if (iode2 === iode3 && iode2 === iodc8) {
+            const wn10 = bits(w1[2], 1, 10);
+            const e = {
+              prn, health: bits(w1[2], 17, 6), tgd: s(bits(w1[6], 17, 8), 8) * 2 ** -31,
+              toc: bits(w1[7], 9, 16) * 16, af2: s(bits(w1[8], 1, 8), 8) * 2 ** -55, af1: s(bits(w1[8], 9, 16), 16) * 2 ** -43,
+              af0: s(bits(w1[9], 1, 22), 22) * 2 ** -31,
+              iode: iode2, crs: s(bits(w2[2], 9, 16), 16) * 2 ** -5, deln: s(bits(w2[3], 1, 16), 16) * 2 ** -43 * PI,
+              M0: s(bits(w2[3], 17, 8) * 2 ** 24 + w2[4], 32) * 2 ** -31 * PI,
+              cuc: s(bits(w2[5], 1, 16), 16) * 2 ** -29, e: (bits(w2[5], 17, 8) * 2 ** 24 + w2[6]) * 2 ** -33,
+              cus: s(bits(w2[7], 1, 16), 16) * 2 ** -29, sqrtA: (bits(w2[7], 17, 8) * 2 ** 24 + w2[8]) * 2 ** -19,
+              toe: bits(w2[9], 1, 16) * 16,
+              cic: s(bits(w3[2], 1, 16), 16) * 2 ** -29, OMG0: s(bits(w3[2], 17, 8) * 2 ** 24 + w3[3], 32) * 2 ** -31 * PI,
+              cis: s(bits(w3[4], 1, 16), 16) * 2 ** -29, i0: s(bits(w3[4], 17, 8) * 2 ** 24 + w3[5], 32) * 2 ** -31 * PI,
+              crc: s(bits(w3[6], 1, 16), 16) * 2 ** -5, omg: s(bits(w3[6], 17, 8) * 2 ** 24 + w3[7], 32) * 2 ** -31 * PI,
+              OMGd: s(w3[8], 24) * 2 ** -43 * PI, idot: s(bits(w3[9], 9, 14), 14) * 2 ** -43 * PI,
+              week: week !== null ? week - ((week - wn10) % 1024) : wn10,
+            };
+            const list = (ephs[prn] = ephs[prn] || []);
+            if (!list.some((x) => x.iode === e.iode && x.toe === e.toe)) list.push(e);
+          }
+        }
+      }
+    }
+    i += 8 + len;
+  }
+  return { ephs, pvt };
+}
+
 // ------------------------------------------------------------------ RINEX nav
 export function parseRinexNav(text) {
   const lines = text.split(/\r?\n/);
@@ -332,21 +397,24 @@ export function lambda(a, Qrows, m = 2) {
 }
 
 // ------------------------------------------------------------------ SPP (horloge récepteur, position approchée)
-function spp(epoch, ephs, x0, fixedPos) {
-  const obs = epoch.meas.filter((m) => m.band === "L1" && isFinite(m.pr));
-  let x = [...x0, 0];
-  for (let it = 0; it < 8; it++) {
-    const rows = [], res = [];
+function spp(epoch, ephs, x0, fixedPos, maskDeg = 10, exclude = null) {
+  const obs = epoch.meas.filter((m) => m.band === "L1" && isFinite(m.pr) && !(exclude && exclude.has(m.prn)));
+  let x = [...x0, 0], nsat = 0, lastRes = [], lastPrn = [];
+  const nIt = fixedPos || Math.hypot(...x0) > 1e6 ? 8 : 15;
+  for (let it = 0; it < nIt; it++) {
+    const rows = [], res = [], prns = [];
+    const coarse = !fixedPos && Math.hypot(...x0) < 1e6 && it < 4; // départ au centre de la Terre : pas de masque tant que la position n'a pas convergé
     for (const m of obs) {
       const e = selectEph(ephs, m.prn, epoch.tow);
       if (!e) continue;
       const g = geomRange(e, epoch.tow - x[3] / CLIGHT, x);
       const el = Math.hypot(x[0], x[1]) > 1e6 ? elevation(x, g.los) : Math.PI / 2;
-      if (el < (10 * Math.PI) / 180) continue;
+      if (!coarse && el < (maskDeg * Math.PI) / 180) continue;
       const [lat, , h] = ecef2geo(x);
-      const T = Math.hypot(x[0], x[1]) > 1e6 ? tropo(lat, h, el) : 0;
+      const T = !coarse && Math.hypot(x[0], x[1]) > 1e6 ? tropo(lat, h, el) : 0;
       res.push(m.pr - (g.rho + x[3] - CLIGHT * g.dts + T));
       rows.push([-g.los[0], -g.los[1], -g.los[2], 1]);
+      prns.push(m.prn);
     }
     const np = fixedPos ? 1 : 4;
     if (rows.length < np + 1) return null;
@@ -359,10 +427,15 @@ function spp(epoch, ephs, x0, fixedPos) {
     if (!Ni) return null;
     const dx = Array.from({ length: np }, (_, i) => Ni[i].reduce((s, v, j) => s + v * b[j], 0));
     if (fixedPos) x[3] += dx[0]; else for (let i = 0; i < 4; i++) x[i] += dx[i];
+    nsat = rows.length;
+    lastRes = res.map((v, k) => v - rows[k].reduce((a, r, i) => a + (fixedPos ? 0 : r * dx[i]), fixedPos ? dx[0] : 0));
+    lastPrn = prns;
     if (Math.hypot(...dx) < 1e-4) break;
   }
-  return { pos: x.slice(0, 3), clk: x[3] / CLIGHT };
+  return { pos: x.slice(0, 3), clk: x[3] / CLIGHT, nsat, res: lastRes, prns: lastPrn };
 }
+// Positionnement par code d'une époque (GPS L1), sans position a priori ; exclude = Set de PRN écartés
+export function sppPosition(epoch, ephs, maskDeg = 5, exclude = null) { return spp(epoch, ephs, [0, 0, 0], false, maskDeg, exclude); }
 
 // ------------------------------------------------------------------ traitement statique d'une session
 /**

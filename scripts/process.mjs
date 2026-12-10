@@ -1,10 +1,17 @@
 #!/usr/bin/env node
-// Traitement de toutes les sessions disponibles (exécuté par GitHub Actions).
+// Traitement des sessions reçues (exécuté chaque jour par GitHub Actions).
 // Lit docs/data/manifest.json, traite chaque couple base–mobile et écrit
 // docs/data/results.json et docs/data/resultats.csv.
 //
-// Usage : node scripts/process.mjs [--only STM1] [--date 2026-11-25]
+// Traitement incrémental : docs/data/registre_traitement.json garde, pour chaque session
+// (station + date), l'empreinte SHA-256 des fichiers utilisés (base, mobile, navigation),
+// des paramètres et du moteur de calcul, avec le résultat. Une session dont l'empreinte n'a
+// pas changé n'est pas recalculée ; un fichier arrivé en retard ou une modification du
+// moteur déclenche automatiquement son recalcul.
+//
+// Usage : node scripts/process.mjs [--force] [--only STM1] [--date 2026-11-25]
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseUBX, parseRinexNav, processSession } from "../docs/js/gnss-core.js";
@@ -19,32 +26,55 @@ const onlyDate = args.includes("--date") ? args[args.indexOf("--date") + 1] : nu
 const manifest = JSON.parse(readFileSync(join(DATA, "manifest.json"), "utf8"));
 const truth = existsSync(join(DATA, "truth.json")) ? JSON.parse(readFileSync(join(DATA, "truth.json"), "utf8")) : null;
 const config = { elMask: 15, ratioMin: 3 };
+const force = args.includes("--force");
+const REG = join(DATA, "registre_traitement.json");
+const registre = existsSync(REG) && !force ? JSON.parse(readFileSync(REG, "utf8")) : { sessions: {} };
+const sha = (...bufs) => { const h = createHash("sha256"); for (const b of bufs) h.update(b); return h.digest("hex"); };
+const moteur = sha(readFileSync(join(ROOT, "docs", "js", "gnss-core.js")), JSON.stringify(config), JSON.stringify(manifest.base.xyz));
 
 const raw = {};
 const t0 = Date.now();
+let nCalc = 0, nReuse = 0;
 for (const sess of manifest.sessions) {
   if (onlyDate && sess.date !== onlyDate) continue;
-  const ephs = parseRinexNav(readFileSync(join(DATA, sess.nav), "utf8"));
+  const navBuf = readFileSync(join(DATA, sess.nav));
   const baseFile = sess.files[manifest.base.id];
-  const base = baseFile ? parseUBX(readFileSync(join(DATA, baseFile))) : null;
+  const baseBuf = baseFile ? readFileSync(join(DATA, baseFile)) : null;
+  let ephs = null, base = null; // décodés seulement si une session du jour doit être calculée
   for (const st of manifest.stations) {
     if (only && st !== only) continue;
-    const rec = { date: sess.date, station: st };
-    if (!base) Object.assign(rec, { ok: false, reason: "Fichier de la base manquant" });
-    else if (!sess.files[st]) Object.assign(rec, { ok: false, reason: "Fichier de la station manquant (transfert non reçu)" });
-    else {
-      const rover = parseUBX(readFileSync(join(DATA, sess.files[st])));
-      Object.assign(rec, processSession(base, rover, ephs, manifest.base.xyz, config));
+    const key = `${st}|${sess.date}`;
+    const roverBuf = sess.files[st] ? readFileSync(join(DATA, sess.files[st])) : null;
+    const empreinte = sha(moteur, navBuf, baseBuf || "", roverBuf || "");
+    const prev = registre.sessions[key];
+    let rec;
+    if (prev && prev.empreinte === empreinte) {
+      rec = prev.resultat; nReuse++;
+    } else {
+      rec = { date: sess.date, station: st };
+      if (!baseBuf) Object.assign(rec, { ok: false, reason: "Fichier de la base manquant" });
+      else if (!roverBuf) Object.assign(rec, { ok: false, reason: "Fichier de la station manquant (transfert non reçu)" });
+      else {
+        ephs = ephs || parseRinexNav(navBuf.toString("utf8"));
+        base = base || parseUBX(baseBuf);
+        Object.assign(rec, processSession(base, parseUBX(roverBuf), ephs, manifest.base.xyz, config));
+      }
+      registre.sessions[key] = { empreinte, traite_le: new Date().toISOString(), resultat: rec };
+      nCalc++;
     }
     (raw[st] = raw[st] || []).push(rec);
     const r = rec;
-    console.log(`${sess.date} ${st} ${r.ok ? (r.fixed ? "FIX " : "FLOAT") : "ECHEC"} ` +
+    console.log(`${sess.date} ${st} ${prev && prev.empreinte === empreinte ? "(déjà traité) " : "(calculé)     "}${r.ok ? (r.fixed ? "FIX " : "FLOAT") : "ECHEC"} ` +
       (r.ok ? `ratio=${r.ratio.toFixed(1).padStart(6)} E=${r.baseline.e.toFixed(4)} N=${r.baseline.n.toFixed(4)} U=${r.baseline.u.toFixed(4)} ` +
         `σ=(${(r.sigma.e * 1e3).toFixed(1)},${(r.sigma.n * 1e3).toFixed(1)},${(r.sigma.u * 1e3).toFixed(1)}) mm` : r.reason));
   }
 }
 
+writeFileSync(REG, JSON.stringify(registre));
+console.log(`${nCalc} session(s) calculée(s), ${nReuse} déjà traitée(s)`);
+
 const results = buildSeries(raw, manifest, truth, config);
+results.processing = { computed: nCalc, reused: nReuse };
 results.generated = new Date().toISOString();
 results.runtimeSeconds = (Date.now() - t0) / 1000;
 writeFileSync(join(DATA, "results.json"), JSON.stringify(results, null, 1));

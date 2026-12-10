@@ -1,0 +1,17 @@
+{
+ "description": "Configuration du r\u00e9seau : coordonn\u00e9es connues de la base (ECEF WGS84, m) et stations",
+ "base": {
+  "id": "BASE",
+  "xyz": [
+   4349158.215771004,
+   554825.5880191824,
+   4618245.915299183
+  ]
+ },
+ "stations": [
+  "STM1",
+  "STM2",
+  "STM3"
+ ],
+ "interval": 30.0
+}
