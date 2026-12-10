@@ -16,6 +16,7 @@ import os
 import sys
 import time
 import uuid
+import urllib.error
 import urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -23,6 +24,36 @@ CANAL = os.path.join(ROOT, "sim", "canal_telegram")
 TOKEN = os.environ["TG_BOT_TOKEN"]
 CHAT = os.environ["TG_CHANNEL"]
 only = sys.argv[sys.argv.index("--date") + 1] if "--date" in sys.argv else None
+
+
+def appel(methode, data=None, headers=None):
+    """Appelle l'API Bot et renvoie le résultat, en affichant le message d'erreur de Telegram."""
+    req = urllib.request.Request(f"https://api.telegram.org/bot{TOKEN}/{methode}", data=data, headers=headers or {})
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            rep = json.load(r)
+    except urllib.error.HTTPError as e:
+        rep = json.load(e)
+    if not rep.get("ok"):
+        desc = rep.get("description", "")
+        sys.exit(f"ERREUR Telegram ({methode}) : {desc}\n" + diagnostic(desc))
+    return rep["result"]
+
+
+def diagnostic(desc):
+    d = desc.lower()
+    if "chat not found" in d:
+        return (f"Le bot ne voit pas le chat « {CHAT} ».\n"
+                "  - Vérifier le secret TG_CHANNEL : identifiant NUMÉRIQUE du canal, commençant par -100\n"
+                "    (un nombre positif est une conversation privée, pas un canal).\n"
+                "  - Vérifier que ce bot est bien administrateur du canal, avec le droit « Publier des messages ».")
+    if "not enough rights" in d or "need administrator" in d:
+        return "Le bot est dans le canal mais n'a pas le droit de publier : le passer administrateur avec « Publier des messages »."
+    if "unauthorized" in d:
+        return "Le secret TG_BOT_TOKEN n'est pas un jeton valide : le récupérer avec /mybots dans @BotFather."
+    if "too many requests" in d:
+        return "Trop de messages d'affilée : relancer le workflow dans une minute."
+    return "Voir https://core.telegram.org/bots/api pour la signification du message ci-dessus."
 
 
 def send(path, caption):
@@ -35,13 +66,17 @@ def send(path, caption):
     parts.append(f"--{boundary}\r\nContent-Disposition: form-data; name=\"document\"; filename=\"{os.path.basename(path)}\"\r\n"
                  f"Content-Type: application/octet-stream\r\n\r\n".encode() + content + b"\r\n")
     parts.append(f"--{boundary}--\r\n".encode())
-    req = urllib.request.Request(f"https://api.telegram.org/bot{TOKEN}/sendDocument", data=b"".join(parts),
-                                 headers={"Content-Type": f"multipart/form-data; boundary={boundary}"})
-    with urllib.request.urlopen(req, timeout=60) as r:
-        res = json.load(r)
-    if not res.get("ok"):
-        raise RuntimeError(res)
+    appel("sendDocument", b"".join(parts), {"Content-Type": f"multipart/form-data; boundary={boundary}"})
 
+
+# Contrôle préalable : jeton valide, canal accessible, droit de publier
+moi = appel("getMe")
+chat = appel("getChat", json.dumps({"chat_id": CHAT}).encode(), {"Content-Type": "application/json"})
+print(f"Bot @{moi['username']} → {chat.get('type')} « {chat.get('title', CHAT)} » (id {chat['id']})")
+if chat.get("type") not in ("channel", "group", "supergroup"):
+    sys.exit(f"ERREUR : TG_CHANNEL désigne un chat de type « {chat.get('type')} », pas un canal.\n"
+             "  Un bot lecteur ne peut pas lire une conversation privée : créer un canal privé,\n"
+             "  y ajouter les deux bots comme administrateurs, et utiliser son identifiant -100…")
 
 # Messages du canal simulé (même nom de fichier, même légende « STATION AAAA-MM-JJ ... » que la base)
 msgs = json.load(open(os.path.join(CANAL, "messages.json")))["messages"]
