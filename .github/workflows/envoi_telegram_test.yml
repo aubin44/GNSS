@@ -9,6 +9,10 @@ on:
         description: "Journée à envoyer (AAAA-MM-JJ), ex. 2026-12-08"
         required: true
         default: "2026-12-08"
+      compresser:
+        description: "Envoyer en .ubx.gz (comme la station le fera pour alléger la LoRa)"
+        type: boolean
+        default: true
 
 jobs:
   envoi:
@@ -20,4 +24,4 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - run: python scripts/telegram_upload.py --date ${{ inputs.date }}
+      - run: python scripts/telegram_upload.py --date ${{ inputs.date }} ${{ inputs.compresser && '--gz' || '' }}

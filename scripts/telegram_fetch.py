@@ -20,6 +20,7 @@ Seuls les messages postérieurs au dernier message reçu (docs/data/telegram_eta
 Un fichier déjà présent avec le même contenu (empreinte SHA-256) n'est pas réécrit.
 """
 import argparse
+import gzip
 import hashlib
 import json
 import os
@@ -32,8 +33,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BRUT = os.path.join(ROOT, "docs", "data", "brut")
 ETAT = os.path.join(ROOT, "docs", "data", "telegram_etat.json")
 CANAL_SIM = os.path.join(ROOT, "sim", "canal_telegram")
-RE_OBS = re.compile(r"([A-Za-z0-9]+)_(\d{8})\.ubx")
-RE_NAV = re.compile(r"BRDC_(\d{8})\.rnx")
+# Le fichier est le flux UBX brut du ZED-F9P, éventuellement compressé (.gz) par la station.
+# Extensions acceptées pour les observations : .ubx, .bin, .log (+ .gz) ; pour la navigation : .rnx (+ .gz).
+RE_OBS = re.compile(r"([A-Za-z0-9]+)_(\d{8})\.(?:ubx|bin|log)(\.gz)?", re.I)
+RE_NAV = re.compile(r"BRDC_(\d{8})\.rnx(\.gz)?", re.I)
 
 
 def charger_etat():
@@ -43,15 +46,16 @@ def charger_etat():
 
 
 def classer(nom, legende):
-    """Retourne (dossier_jour, station) ou None si le fichier n'est pas attendu."""
+    """Retourne (jour, station, nom_normalisé) ou None si le fichier n'est pas attendu."""
     m, n = RE_OBS.fullmatch(nom), RE_NAV.fullmatch(nom)
     if not (m or n):
         return None
-    jour, station = (m.group(2), m.group(1)) if m else (n.group(1), "NAV")
+    jour, station = (m.group(2), m.group(1).upper()) if m else (n.group(1), "NAV")
+    normal = f"{station}_{jour}.ubx" if m else f"BRDC_{jour}.rnx"
     tete = (legende or "").split()[:1]
-    if tete and tete[0].upper() != station.upper():
+    if tete and tete[0].upper() != station:
         print(f"  ⚠ légende « {tete[0]} » ≠ nom de fichier « {station} » : le nom de fichier fait foi")
-    return jour, station
+    return jour, station, normal
 
 
 def ranger(etat, nom, legende, contenu, msg_id, date, source):
@@ -59,11 +63,15 @@ def ranger(etat, nom, legende, contenu, msg_id, date, source):
     if not c:
         print(f"  ignoré : {nom}")
         return False
-    jour, station = c
-    dest = os.path.join(BRUT, jour, nom)
+    jour, station, normal = c
+    if nom.lower().endswith(".gz"):          # la station peut compresser pour alléger la liaison LoRa
+        avant = len(contenu)
+        contenu = gzip.decompress(contenu)
+        print(f"  décompressé : {nom} {avant} o → {len(contenu)} o")
+    dest = os.path.join(BRUT, jour, normal)
     sha = hashlib.sha256(contenu).hexdigest()
     if os.path.exists(dest) and hashlib.sha256(open(dest, "rb").read()).hexdigest() == sha:
-        print(f"  déjà présent : {nom}")
+        print(f"  déjà présent : {normal}")
         return False
     os.makedirs(os.path.dirname(dest), exist_ok=True)
     with open(dest, "wb") as f:
@@ -71,7 +79,7 @@ def ranger(etat, nom, legende, contenu, msg_id, date, source):
     etat["recus"].append({"message": msg_id, "date": date, "source": source, "station": station,
                           "fichier": os.path.relpath(dest, os.path.join(ROOT, "docs", "data")),
                           "octets": len(contenu), "sha256": sha})
-    print(f"  reçu : {nom} ({len(contenu)} o) → docs/data/brut/{jour}/")
+    print(f"  reçu : {normal} ({len(contenu)} o) → docs/data/brut/{jour}/")
     return True
 
 

@@ -7,10 +7,12 @@ Prérequis : un bot créé avec @BotFather, ajouté comme administrateur du cana
   TG_BOT_TOKEN   jeton du bot « émetteur » (celui de la base)
   TG_CHANNEL     identifiant numérique du canal privé (ex. -1001234567890)
 Ces valeurs sont des secrets GitHub ; le workflow « Envoi test vers Telegram » lance ce script.
-  python3 scripts/telegram_upload.py [--date 2026-11-25]
+  python3 scripts/telegram_upload.py [--date 2026-11-25] [--gz]
+  --gz : envoie les fichiers compressés (.ubx.gz), comme le fera la station pour alléger la LoRa.
 
 Utilise uniquement la bibliothèque standard (méthode sendDocument de l'API Bot, 50 Mo max par fichier).
 """
+import gzip
 import json
 import os
 import sys
@@ -24,6 +26,7 @@ CANAL = os.path.join(ROOT, "sim", "canal_telegram")
 TOKEN = os.environ["TG_BOT_TOKEN"]
 CHAT = os.environ["TG_CHANNEL"]
 only = sys.argv[sys.argv.index("--date") + 1] if "--date" in sys.argv else None
+compresser = "--gz" in sys.argv   # comme le ferait la station pour alléger la liaison LoRa
 
 
 def appel(methode, data=None, headers=None):
@@ -58,15 +61,19 @@ def diagnostic(desc):
 
 def send(path, caption):
     boundary = uuid.uuid4().hex
+    nom = os.path.basename(path)
     with open(path, "rb") as f:
         content = f.read()
+    if compresser:
+        content, nom = gzip.compress(content, 9), nom + ".gz"
     parts = []
     for k, v in (("chat_id", CHAT), ("caption", caption)):
         parts.append(f"--{boundary}\r\nContent-Disposition: form-data; name=\"{k}\"\r\n\r\n{v}\r\n".encode())
-    parts.append(f"--{boundary}\r\nContent-Disposition: form-data; name=\"document\"; filename=\"{os.path.basename(path)}\"\r\n"
+    parts.append(f"--{boundary}\r\nContent-Disposition: form-data; name=\"document\"; filename=\"{nom}\"\r\n"
                  f"Content-Type: application/octet-stream\r\n\r\n".encode() + content + b"\r\n")
     parts.append(f"--{boundary}--\r\n".encode())
     appel("sendDocument", b"".join(parts), {"Content-Type": f"multipart/form-data; boundary={boundary}"})
+    return nom, len(content)
 
 
 # Contrôle préalable : jeton valide, canal accessible, droit de publier
@@ -84,8 +91,8 @@ envoyes = 0
 for m in msgs:
     if only and m["caption"].split()[1] != only:
         continue
-    send(os.path.join(CANAL, m["file"]), m["caption"])
+    nom, taille = send(os.path.join(CANAL, m["file"]), m["caption"])
     envoyes += 1
-    print(f"envoyé : {m['file']}  « {m['caption']} »")
+    print(f"envoyé : {nom} ({taille} o)  « {m['caption']} »")
     time.sleep(1.5)  # limite Telegram ~20 messages/min dans un canal
 print(f"{envoyes} fichier(s) envoyé(s)")
