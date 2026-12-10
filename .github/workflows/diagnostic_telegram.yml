@@ -1,0 +1,19 @@
+name: Diagnostic Telegram
+
+# Vérifie les jetons, teste TG_CHANNEL et liste les identifiants des canaux que les bots voient.
+# Les jetons ne sont jamais affichés dans le journal.
+on:
+  workflow_dispatch:
+
+jobs:
+  diagnostic:
+    runs-on: ubuntu-latest
+    env:
+      TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+      TG_READER_TOKEN: ${{ secrets.TG_READER_TOKEN }}
+      TG_CHANNEL: ${{ secrets.TG_CHANNEL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: python scripts/telegram_diag.py
