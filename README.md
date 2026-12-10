@@ -1,26 +1,44 @@
 # Surveillance GNSS low-cost d'un glissement de terrain
 
-Traitement automatique des fichiers bruts ZED-F9P (base + 3 stations mobiles) :
+Traitement automatique des fichiers bruts **Quectel LG290P** (base + 3 stations mobiles), GPS + Galileo bi-fréquence :
 
 **canal Telegram → `docs/data/brut/` → calcul des sessions nouvelles → `resultats/resultats_GNSS.xlsx` + site**
 
 Site : <https://aubin44.github.io/GNSS/> · Excel : [`resultats/resultats_GNSS.xlsx`](resultats/resultats_GNSS.xlsx)
 
-> Les séries sont **simulées** (fichiers UBX-RXM-RAWX au format exact d'un ZED-F9P, vérité connue :
-> STM1 5 mm/j, STM2 1 mm/j, STM3 10 mm/j). La lecture de **vrais** fichiers ZED-F9P est validée à part
-> (`docs/data/reel/`, enregistrements de [nekosaif/mtrtk](https://github.com/nekosaif/mtrtk), licence MIT).
+> Les séries sont **simulées** : flux RTCM 3.3 au format réellement produit par un LG290P (MSM7), vérité
+> connue (STM1 5 mm/j, STM2 1 mm/j, STM3 10 mm/j). Le décodage RTCM3 est vérifié par aller-retour
+> `sim/rtcm3_writer.py` ↔ `docs/js/rtcm3.js` ; la physique du moteur (orbites, horloges, troposphère) est
+> vérifiée sur de **vrais** enregistrements GNSS (`docs/data/reel/`, fichiers ZED-F9P de
+> [nekosaif/mtrtk](https://github.com/nekosaif/mtrtk), licence MIT) — aucun jeu public LG290P base + mobile
+> simultanés n'existe à ce jour.
+
+## Récepteurs et format
+
+| | |
+|---|---|
+| Module | Quectel LG290P (quadri-bande, GPS/GLONASS/Galileo/BeiDou/QZSS/NavIC) |
+| Alimentation | 3,15–3,45 V ; 99 mA en poursuite ; 12 µA en mode Backup |
+| Mise en veille | couper VCC ≥ 1 s (MOSFET côté haut DMG2305UX) en **laissant V_BCKP alimenté** : pas de commande ni de broche pour le mode Backup |
+| Format brut | RTCM 3.3 — le LG290P n'a pas de message brut propriétaire |
+| À configurer | `$PQTMCFGMSGRATE` : **MSM7** (1077 GPS, 1097 Galileo) et non MSM4 par défaut, éphémérides 1019/1046 + position 1005 sur la base, cadence 30 s, NMEA coupé |
+
+La quantification du MSM7 vaut environ 0,6 mm sur le code et 0,14 mm sur la phase ; celle du MSM4 est
+8 fois plus grossière sur la phase, d'où l'obligation d'utiliser le MSM7.
 
 ## Fonctionnement quotidien (`.github/workflows/traitement.yml`, 04:00 UTC = 05:00 en hiver)
 
-1. **Réception** `scripts/telegram_fetch.py` : lit les nouveaux messages du canal (un fichier par message,
-   légende `STM1 2026-12-08 …`), range chaque fichier dans `docs/data/brut/AAAAMMJJ/`, journal dans
+1. **Réception** `scripts/telegram_fetch.py` : lit les nouveaux messages du canal (un fichier `.rtcm` par
+   message, légende `STM1 2026-12-08 …`), range chaque fichier dans `docs/data/brut/AAAAMMJJ/`, journal dans
    `docs/data/telegram_etat.json`. Sans secret Telegram, il lit le canal simulé `sim/canal_telegram/`
    (une journée de plus à chaque exécution planifiée).
 2. **Inventaire** `scripts/build_manifest.py` → `docs/data/manifest.json` (base : `config/reseau.json`).
+   Il n'y a plus de fichier de navigation séparé : le flux de la base porte les éphémérides (1019/1046)
+   et sa position (1005), comme un LG290P configuré en mode base.
 3. **Calcul incrémental** `scripts/process.mjs` : `docs/data/registre_traitement.json` garde l'empreinte
    SHA-256 de chaque session (fichiers + paramètres + moteur). Session inchangée = pas de recalcul ;
    `--force` (ou la case « Recalculer » du lancement manuel) recalcule tout.
-4. **Validation sur fichiers réels** `scripts/validate_real.mjs`.
+4. **Validation de la physique sur fichiers réels** `scripts/validate_real.mjs`.
 5. **Export** `scripts/export_excel.py` → `resultats/resultats_GNSS.xlsx` (Synthèse, Sessions, une feuille
    par station, Validation réelle), puis commit automatique.
 
@@ -43,26 +61,35 @@ quotidien » › Run workflow.
 
 ```
 config/reseau.json                 coordonnées de la base, stations
-sim/generate_dataset.py            simulateur → sim/canal_telegram/ (fichiers + messages.json)
-docs/data/brut/AAAAMMJJ/           fichiers bruts reçus (UBX + navigation RINEX)
-docs/data/reel/                    vrais fichiers ZED-F9P (validation)
+sim/generate_dataset.py            simulateur → sim/canal_telegram/ (fichiers .rtcm + messages.json)
+sim/rtcm3_writer.py                écriture RTCM3 (MSM7, 1019, 1046, 1005)
+docs/js/rtcm3.js                   décodage RTCM3 : trames CRC-24Q, MSM4-7, éphémérides, position
+docs/data/brut/AAAAMMJJ/           fichiers bruts reçus (.rtcm)
+docs/data/reel/                    vrais fichiers ZED-F9P (validation de la physique)
 docs/data/registre_traitement.json sessions déjà traitées
 docs/data/results.json, resultats.csv, validation_reelle.json
-docs/js/gnss-core.js               moteur (UBX, SFRBX, éphémérides, SPP, doubles différences, LAMBDA)
+docs/js/gnss-core.js               moteur (éphémérides, SPP, doubles différences multi-GNSS, LAMBDA)
 resultats/resultats_GNSS.xlsx      export Excel
 ```
 
 ## Méthode de calcul (`docs/js/gnss-core.js`)
 
-1. Décodage UBX-RXM-RAWX (somme de contrôle Fletcher), pseudo-distances, phases L1/L2, C/N0, locktime.
-2. Éphémérides GPS depuis la navigation RINEX 3 (algorithme IS-GPS-200, rotation terrestre, relativité).
+1. Décodage RTCM3 : trames `0xD3`, contrôle CRC-24Q, messages MSM4 à MSM7 (pseudo-distance, phase,
+   C/N0, verrouillage) pour GPS et Galileo ; éphémérides 1019 et 1046 ; position de station 1005.
+2. Orbites et horloges satellites (IS-GPS-200 et ICD Galileo : constantes gravitationnelles et terme
+   relativiste propres à chaque système), rotation terrestre pendant la propagation.
 3. Positionnement par code (SPP) : horloge de la base, position et horloge approchées du mobile.
-4. Sauts de cycle : remise à zéro du locktime ou saut de la combinaison géométrie-libre > 5 cm.
-5. Doubles différences code + phase (satellite de référence le plus longtemps visible), covariances
-   corrélées, pondération selon l'élévation, masque 15°, troposphère de Saastamoinen.
+4. Sauts de cycle : remise à zéro du compteur de verrouillage, ou saut de la combinaison
+   géométrie-libre entre les deux bandes au-delà de 5 cm.
+5. Doubles différences code + phase, **un satellite de référence par constellation** — les biais
+   inter-systèmes ne s'éliminent qu'à l'intérieur d'un même système. Covariances corrélées,
+   pondération selon l'élévation, masque 15°, troposphère de Saastamoinen.
 6. Moindres carrés statiques sur la session (position + ambiguïtés flottantes).
-7. LAMBDA (portage de `lambda.c` de RTKLIB) : solution fixée si ratio ≥ 3.
-8. Déplacements ENU par rapport à la moyenne des 3 premières sessions fixées ; vitesses par régression pondérée.
+7. LAMBDA (portage de `lambda.c` de RTKLIB) : solution fixée si le ratio ≥ 3.
+8. Déplacements ENU par rapport à la moyenne des 3 premières sessions fixées ; vitesses par
+   régression pondérée.
+
+Bandes utilisées : GPS L1 + L2, Galileo E1 + E5a (`BANDES` dans `gnss-core.js`).
 
 ## Brancher la vraie base
 
@@ -71,13 +98,15 @@ Mettre les coordonnées ECEF de la base dans `config/reseau.json`, vider `docs/d
 
 ## Limites connues
 
-- GPS uniquement (L1 C/A + L2C) ; Galileo/BeiDou à ajouter pour de vraies données.
-- Le calcul RTK lit la navigation en RINEX ; le décodage UBX-RXM-SFRBX existe (`parseUBXNav`) et sert à la validation réelle.
+- GPS et Galileo ; GLONASS (biais inter-fréquences) et BeiDou restent à ajouter.
+- Le décodage des éphémérides Galileo (1046) n'a été vérifié que par aller-retour : à confirmer sur un
+  vrai fichier LG290P.
+- Le lecteur UBX (`parseUBX`, `parseUBXNav`) est conservé uniquement pour la validation sur fichiers ZED-F9P.
 - Pas de modèle de variation de centre de phase d'antenne (utiliser la même antenne partout).
 - Résultats à recouper avec RTKLIB demo5 avant déploiement :
   ```bash
-  convbin -r ubx -o STM1.obs docs/data/brut/20261125/STM1_20261125.ubx
-  convbin -r ubx -o BASE.obs docs/data/brut/20261125/BASE_20261125.ubx
-  rnx2rtkp -p 3 -f 2 -m 15 -o STM1.pos STM1.obs BASE.obs docs/data/brut/20261125/BRDC_20261125.rnx
+  convbin -r rtcm3 -o STM1.obs docs/data/brut/20261125/STM1_20261125.rtcm
+  convbin -r rtcm3 -o BASE.obs -n BASE.nav docs/data/brut/20261125/BASE_20261125.rtcm
+  rnx2rtkp -p 3 -f 2 -m 15 -o STM1.pos STM1.obs BASE.obs BASE.nav
   ```
 - Dans un dépôt public, GitHub désactive les workflows planifiés après 60 jours sans activité.

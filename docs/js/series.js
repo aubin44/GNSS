@@ -28,7 +28,7 @@ export function buildSeries(raw, manifest, truth, config) {
       if (r.ok) {
         Object.assign(o, {
           ratio: r.ratio, e: r.baseline.e, n: r.baseline.n, u: r.baseline.u, length: r.baseline.length,
-          sE: r.sigma.e * 1e3, sN: r.sigma.n * 1e3, sU: r.sigma.u * 1e3, nEpochs: r.nEpochs, nSatMean: r.nSatMean,
+          sE: r.sigma.e * 1e3, sN: r.sigma.n * 1e3, sU: r.sigma.u * 1e3, nEpochs: r.nEpochs, nSatMean: r.nSatMean, rtcm: r.rtcm, refSat: r.refSat,
           nAmb: r.nAmb, slips: r.slips, refSat: r.refSat, log: r.log,
         });
         if (ref) { o.dE = (r.baseline.e - ref[0]) * 1e3; o.dN = (r.baseline.n - ref[1]) * 1e3; o.dU = (r.baseline.u - ref[2]) * 1e3; }

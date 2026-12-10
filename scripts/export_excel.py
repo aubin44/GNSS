@@ -54,15 +54,17 @@ cfg = res.get("config", {})
 ws = wb.active
 ws.title = "Sessions"
 cols = ["Date", "Station", "Statut", "Ratio", "E (m)", "N (m)", "U (m)", "Longueur (m)", "σE (mm)", "σN (mm)", "σU (mm)",
-        "dE (mm)", "dN (mm)", "dU (mm)", "Époques", "Sat. moy.", "Sauts de cycle", "Remarque"]
-entete(ws, 1, cols, [11, 9, 10, 8, 12, 12, 10, 12, 8, 8, 8, 9, 9, 9, 8, 8, 8, 44])
-fmt = [None, None, None, "0.0", "0.0000", "0.0000", "0.0000", "0.000", "0.0", "0.0", "0.0", "0.0", "0.0", "0.0", "0", "0.0", "0", None]
+        "dE (mm)", "dN (mm)", "dU (mm)", "Époques", "Sat. moy.", "Références", "Trames RTCM", "CRC rejetés", "Sauts de cycle", "Remarque"]
+entete(ws, 1, cols, [11, 9, 10, 8, 12, 12, 10, 12, 8, 8, 8, 9, 9, 9, 8, 8, 11, 9, 9, 8, 40])
+fmt = [None, None, None, "0.0", "0.0000", "0.0000", "0.0000", "0.000", "0.0", "0.0", "0.0", "0.0", "0.0", "0.0", "0", "0.0",
+       None, "0", "0", "0", None]
 r = 2
 for st in stations:
     for s in res["stations"][st]["sessions"]:
         row = [datetime.strptime(s["date"], "%Y-%m-%d").date(), st, s["status"], val_(s.get("ratio")), val_(s.get("e")), val_(s.get("n")),
                val_(s.get("u")), val_(s.get("length")), val_(s.get("sE")), val_(s.get("sN")), val_(s.get("sU")),
                val_(s.get("dE")), val_(s.get("dN")), val_(s.get("dU")), s.get("nEpochs"), val_(s.get("nSatMean")),
+               s.get("refSat"), (s.get("rtcm") or {}).get("frames"), (s.get("rtcm") or {}).get("bad"),
                s.get("slips"), s.get("reason") or None]
         for j, v in enumerate(row, 1):
             c = ws.cell(row=r, column=j, value=v)
@@ -83,7 +85,8 @@ ws.cell(row=last + 2, column=1, value="E, N, U : ligne de base base → station 
 sy = wb.create_sheet("Synthèse", 0)
 sy["A1"] = "Surveillance GNSS du glissement — synthèse"
 sy["A1"].font = TITLE
-sy["A2"] = (f"Calcul du {res['generated'][:16].replace('T', ' ')} UTC · masque {cfg.get('elMask')}° · ratio ≥ {cfg.get('ratioMin')}"
+sy["A2"] = (f"Calcul du {res['generated'][:16].replace('T', ' ')} UTC · RTCM3 MSM7 (Quectel LG290P) · GPS + Galileo · "
+            f"masque {cfg.get('elMask')}° · ratio ≥ {cfg.get('ratioMin')}"
             + (" · DONNÉES SIMULÉES" if res.get("simulated") else ""))
 sy["A2"].font = NOTE
 cols = ["Station", "Sessions", "Fixées", "Flottantes", "Échecs", "Vitesse H (mm/j)", "± (mm/j)", "Azimut (°)",
@@ -137,9 +140,10 @@ for st in stations:
 # ---------------------------------------------------------------- Validation sur fichiers réels
 if val:
     v = wb.create_sheet("Validation réelle")
-    v["A1"] = "Validation sur de vrais fichiers ZED-F9P"
+    v["A1"] = "Validation du moteur sur de vraies données GNSS"
     v["A1"].font = TITLE
-    v["A2"] = f"Source : {val['source']}. Positionnement par code GPS L1 comparé à la solution du récepteur (NAV-PVT)."
+    v["A2"] = (f"Source : {val['source']}. Enregistrements ZED-F9P : vérifient les orbites, horloges et la troposphère "
+               "(positionnement par code comparé à la solution du récepteur). Le décodage RTCM3 est vérifié par aller-retour écriture/lecture.")
     v["A2"].font = NOTE
     entete(v, 4, ["Fichier", "Époques", "Erreurs checksum", "Sat. GPS", "Éph. décodées", "Sat. exclus",
                   "Époques calculées", "RMS H tous sat. (m)", "RMS H après exclusion (m)", "RMS U après exclusion (m)"],
@@ -159,7 +163,9 @@ if val:
 lm = wb.create_sheet("Lisez-moi")
 lignes = ["Fichier généré automatiquement par GitHub Actions (scripts/export_excel.py) après chaque traitement.",
           "Ne pas modifier : il est réécrit à chaque calcul. Copier les feuilles utiles dans un autre classeur.",
-          "Chaîne : fichiers bruts reçus sur Telegram → docs/data/brut/ → doubles différences L1/L2 + LAMBDA → ce classeur.",
+          "Chaîne : fichiers RTCM3 reçus sur Telegram → docs/data/brut/ → doubles différences bi-fréquence + LAMBDA → ce classeur.",
+          "Récepteurs : Quectel LG290P. Observations MSM7 (1077 GPS, 1097 Galileo) ; éphémérides 1019/1046 et position 1005 dans le flux de la base.",
+          "Références : un satellite de référence par constellation (les biais inter-systèmes ne s'éliminent qu'à l'intérieur d'un système).",
           "Statut : fixée = ambiguïtés entières validées (ratio ≥ 3) ; flottante = non validées (précision décimétrique) ; échec = pas de calcul.",
           "Coordonnées : repère local Est / Nord / Haut centré sur la base."]
 lm.column_dimensions["A"].width = 120

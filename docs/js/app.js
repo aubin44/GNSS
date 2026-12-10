@@ -34,6 +34,11 @@ function renderChain() {
     [`${fx} / ${n}`, "sessions fixées"],
     [R.processing ? `${R.processing.computed} / ${R.processing.reused}` : "–", "calculées / déjà traitées (dernier passage)"],
   ].map(([b, s]) => `<div class="kpi"><b>${b}</b><span>${s}</span></div>`).join("");
+  const rt = Object.values(R.stations).flatMap((s) => s.sessions).map((x) => x.rtcm).filter(Boolean);
+  const trames = rt.reduce((a, r) => a + r.frames + (r.baseFrames || 0), 0), mauvaises = rt.reduce((a, r) => a + r.bad + (r.baseBad || 0), 0);
+  $("#rtcmMeta").innerHTML = rt.length
+    ? `Décodage RTCM3 : <b>${trames.toLocaleString("fr-CH")} trames</b> lues, <b>${mauvaises}</b> rejetée(s) au CRC-24Q, ` +
+      `${rt[rt.length - 1].ephs} éphémérides dans le flux de la base · types rencontrés : ${(rt[rt.length - 1].types || []).join(", ")}.` : "";
   $("#runMeta").innerHTML = `${etat ? etat.recus.length : 0} fichiers reçus` + (last ? ` · dernier : <code>${last.fichier.split("/").pop()}</code> (message ${last.message}, source ${last.source})` : "") +
     (etat && etat.derniere_recuperation ? ` · dernière lecture du canal : ${dt(etat.derniere_recuperation)}` : "") + ` · prochain calcul : chaque jour à 05:00.`;
   $("#recusTable tbody").innerHTML = (etat ? etat.recus.slice(-15).reverse() : []).map((r) =>
@@ -77,7 +82,7 @@ function renderStation(s, st) {
   chart("chartU", { type: "line", data: { labels, datasets: [pts((x) => x.dU), ...(s.truth ? [tru((x) => x.tU)] : [])] }, options: lineOpts("mm") });
   $("#sessionsTable tbody").innerHTML = s.sessions.map((x) => `<tr><td>${x.date}</td><td>${pill(x.status)}</td><td class="num">${f(x.ratio, 1)}</td>
     <td class="num">${f(x.dE)}</td><td class="num">${f(x.dN)}</td><td class="num">${f(x.dU)}</td><td class="num">${x.sE !== undefined ? `${f(x.sE)} / ${f(x.sN)} / ${f(x.sU)}` : "–"}</td>
-    <td class="num">${f(x.nSatMean)}</td><td>${x.reason || (x.slips ? x.slips + " saut(s) de cycle" : "")}</td></tr>`).join("");
+    <td class="num">${f(x.nSatMean)}</td><td class="num">${x.refSat || "–"}</td><td>${x.reason || (x.slips ? x.slips + " saut(s) de cycle" : "")}</td></tr>`).join("");
 }
 
 // ------------------------------------------------------------------ cibles
@@ -135,6 +140,18 @@ function renderTargets(R) {
     return `<tr><td><b>${st}</b></td><td class="num">${f(rmsH)} mm</td><td class="num">${f(r95)} mm</td><td class="num">${f(rmsU)} mm</td>
       <td class="num">${f(sH)} / ${f(sU)} mm</td><td class="num">${ev === null ? "–" : (ev >= 0 ? "+" : "") + f(ev, 2) + " mm/j"}</td></tr>`;
   }).join("");
+
+  const h = all.map(([, , p]) => Math.sqrt(p.reduce((a, q) => a + q.x ** 2 + q.y ** 2, 0) / Math.max(p.length, 1)));
+  const u = all.map(([, , p]) => Math.sqrt(p.reduce((a, q) => a + q.u ** 2, 0) / Math.max(p.length, 1)));
+  const sf = Object.values(R.stations).flatMap((s) => s.sessions.filter((x) => x.status === "fixée"));
+  const sForm = sf.reduce((a, x) => a + Math.hypot(x.sE, x.sN), 0) / Math.max(sf.length, 1);
+  const nonFix = Object.values(R.stations).reduce((a, s) => a + s.counts.float + s.counts.failed, 0);
+  $("#precNotes").innerHTML = [
+    `<b>Horizontal : ${f(Math.min(...h))} à ${f(Math.max(...h))} mm</b> par session fixée. <b>Vertical : ${f(Math.min(...u), 0)} à ${f(Math.max(...u), 0)} mm</b> — la troposphère résiduelle entre base et mobiles d'altitudes différentes domine, et elle ne se corrige pas en doublant les constellations.`,
+    `Les σ formels (≈ ${f(sForm)} mm) sont trop optimistes : la précision réelle se lit sur la dispersion jour après jour, pas sur une session isolée.`,
+    `GPS + Galileo : ${f(sf.reduce((a, x) => a + x.nSatMean, 0) / Math.max(sf.length, 1), 0)} satellites par époque en moyenne, ce qui resserre nettement l'horizontal par rapport au GPS seul.`,
+    `${nonFix} session(s) non fixée(s) (bruit élevé, fichier manquant) : signalées, exclues du calcul des vitesses.`,
+  ].map((t) => `<li>${t}</li>`).join("");
 }
 
 // ------------------------------------------------------------------ validation sur fichiers réels
@@ -143,9 +160,12 @@ function renderReel() {
   const files = reel.files.filter((x) => x.sppClean.n);
   const main = files.reduce((a, b) => (b.sppClean.n > a.sppClean.n ? b : a), files[0]);
   const ex = [...new Set(reel.files.flatMap((x) => x.excluded))].map((p) => "G" + String(p).padStart(2, "0"));
-  $("#reelLead").innerHTML = `Enregistrements réels d'un ZED-F9P (source : <a href="https://github.com/nekosaif/mtrtk">nekosaif/mtrtk</a>, licence MIT) lus par le même moteur :
-    mesures UBX-RXM-RAWX, éphémérides GPS décodées dans les sous-trames UBX-RXM-SFRBX, positionnement par code L1 comparé à la position calculée par le récepteur (UBX-NAV-PVT).
-    Fichiers mono-récepteur : pas de RTK possible ici, mais la lecture, les orbites et les horloges sont vérifiées.` +
+  $("#reelLead").innerHTML = `Aucun jeu public de fichiers LG290P base + mobile simultanés n'étant disponible, la <b>physique</b> du moteur
+    (orbites, horloges satellites, troposphère, positionnement) est vérifiée sur de vrais enregistrements GNSS, ici d'un ZED-F9P
+    (source : <a href="https://github.com/nekosaif/mtrtk">nekosaif/mtrtk</a>, licence MIT) : le lecteur UBX est conservé pour cela.
+    Le positionnement par code est comparé à la position calculée par le récepteur lui-même.
+    Le décodage RTCM3, lui, est vérifié par aller-retour écriture/lecture (<code>sim/rtcm3_writer.py</code> ↔ <code>docs/js/rtcm3.js</code>)
+    et sera confirmé sur les premiers fichiers du LG290P.` +
     (ex.length ? ` Satellite écarté par le contrôle des résidus : <b>${ex.join(", ")}</b>.` : "");
   const ds = files.map((x, i) => ({ label: x.file.replace("f9p_hpg113_", "").replace(".ubx", ""), data: x.sppClean.points.map((q) => ({ x: q.e, y: q.n })), backgroundColor: ["#2e6f9ecc", "#5b8a72cc", "#d9822bcc"][i % 3], pointRadius: 4 }));
   const h = files.flatMap((x) => x.sppClean.points.map((q) => Math.hypot(q.e, q.n)));

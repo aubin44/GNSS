@@ -4,415 +4,331 @@
   {
    "id": 1,
    "date": "2026-11-25T02:15:00Z",
-   "file": "BRDC_20261125.rnx",
-   "caption": "NAV 2026-11-25 session 01:00-02:00 GPST"
+   "file": "BASE_20261125.rtcm",
+   "caption": "BASE 2026-11-25 session 01:00-02:00 GPST"
   },
   {
    "id": 2,
    "date": "2026-11-25T02:16:00Z",
-   "file": "BASE_20261125.ubx",
-   "caption": "BASE 2026-11-25 session 01:00-02:00 GPST"
+   "file": "STM1_20261125.rtcm",
+   "caption": "STM1 2026-11-25 session 01:00-02:00 GPST"
   },
   {
    "id": 3,
    "date": "2026-11-25T02:17:00Z",
-   "file": "STM1_20261125.ubx",
-   "caption": "STM1 2026-11-25 session 01:00-02:00 GPST"
+   "file": "STM2_20261125.rtcm",
+   "caption": "STM2 2026-11-25 session 01:00-02:00 GPST"
   },
   {
    "id": 4,
    "date": "2026-11-25T02:18:00Z",
-   "file": "STM2_20261125.ubx",
-   "caption": "STM2 2026-11-25 session 01:00-02:00 GPST"
-  },
-  {
-   "id": 5,
-   "date": "2026-11-25T02:19:00Z",
-   "file": "STM3_20261125.ubx",
+   "file": "STM3_20261125.rtcm",
    "caption": "STM3 2026-11-25 session 01:00-02:00 GPST"
   },
   {
-   "id": 6,
+   "id": 5,
    "date": "2026-11-26T02:15:00Z",
-   "file": "BRDC_20261126.rnx",
-   "caption": "NAV 2026-11-26 session 01:00-02:00 GPST"
-  },
-  {
-   "id": 7,
-   "date": "2026-11-26T02:16:00Z",
-   "file": "BASE_20261126.ubx",
+   "file": "BASE_20261126.rtcm",
    "caption": "BASE 2026-11-26 session 01:00-02:00 GPST"
   },
   {
-   "id": 8,
-   "date": "2026-11-26T02:17:00Z",
-   "file": "STM1_20261126.ubx",
+   "id": 6,
+   "date": "2026-11-26T02:16:00Z",
+   "file": "STM1_20261126.rtcm",
    "caption": "STM1 2026-11-26 session 01:00-02:00 GPST"
   },
   {
-   "id": 9,
-   "date": "2026-11-26T02:18:00Z",
-   "file": "STM2_20261126.ubx",
+   "id": 7,
+   "date": "2026-11-26T02:17:00Z",
+   "file": "STM2_20261126.rtcm",
    "caption": "STM2 2026-11-26 session 01:00-02:00 GPST"
   },
   {
-   "id": 10,
-   "date": "2026-11-26T02:19:00Z",
-   "file": "STM3_20261126.ubx",
+   "id": 8,
+   "date": "2026-11-26T02:18:00Z",
+   "file": "STM3_20261126.rtcm",
    "caption": "STM3 2026-11-26 session 01:00-02:00 GPST"
   },
   {
-   "id": 11,
+   "id": 9,
    "date": "2026-11-27T02:15:00Z",
-   "file": "BRDC_20261127.rnx",
-   "caption": "NAV 2026-11-27 session 01:00-02:00 GPST"
-  },
-  {
-   "id": 12,
-   "date": "2026-11-27T02:16:00Z",
-   "file": "BASE_20261127.ubx",
+   "file": "BASE_20261127.rtcm",
    "caption": "BASE 2026-11-27 session 01:00-02:00 GPST"
   },
   {
-   "id": 13,
-   "date": "2026-11-27T02:17:00Z",
-   "file": "STM1_20261127.ubx",
+   "id": 10,
+   "date": "2026-11-27T02:16:00Z",
+   "file": "STM1_20261127.rtcm",
    "caption": "STM1 2026-11-27 session 01:00-02:00 GPST"
   },
   {
-   "id": 14,
-   "date": "2026-11-27T02:18:00Z",
-   "file": "STM2_20261127.ubx",
+   "id": 11,
+   "date": "2026-11-27T02:17:00Z",
+   "file": "STM2_20261127.rtcm",
    "caption": "STM2 2026-11-27 session 01:00-02:00 GPST"
   },
   {
-   "id": 15,
-   "date": "2026-11-27T02:19:00Z",
-   "file": "STM3_20261127.ubx",
+   "id": 12,
+   "date": "2026-11-27T02:18:00Z",
+   "file": "STM3_20261127.rtcm",
    "caption": "STM3 2026-11-27 session 01:00-02:00 GPST"
   },
   {
-   "id": 16,
+   "id": 13,
    "date": "2026-11-28T02:15:00Z",
-   "file": "BRDC_20261128.rnx",
-   "caption": "NAV 2026-11-28 session 01:00-02:00 GPST"
-  },
-  {
-   "id": 17,
-   "date": "2026-11-28T02:16:00Z",
-   "file": "BASE_20261128.ubx",
+   "file": "BASE_20261128.rtcm",
    "caption": "BASE 2026-11-28 session 01:00-02:00 GPST"
   },
   {
-   "id": 18,
-   "date": "2026-11-28T02:17:00Z",
-   "file": "STM1_20261128.ubx",
+   "id": 14,
+   "date": "2026-11-28T02:16:00Z",
+   "file": "STM1_20261128.rtcm",
    "caption": "STM1 2026-11-28 session 01:00-02:00 GPST"
   },
   {
-   "id": 19,
-   "date": "2026-11-28T02:18:00Z",
-   "file": "STM2_20261128.ubx",
+   "id": 15,
+   "date": "2026-11-28T02:17:00Z",
+   "file": "STM2_20261128.rtcm",
    "caption": "STM2 2026-11-28 session 01:00-02:00 GPST"
   },
   {
-   "id": 20,
-   "date": "2026-11-28T02:19:00Z",
-   "file": "STM3_20261128.ubx",
+   "id": 16,
+   "date": "2026-11-28T02:18:00Z",
+   "file": "STM3_20261128.rtcm",
    "caption": "STM3 2026-11-28 session 01:00-02:00 GPST"
   },
   {
-   "id": 21,
+   "id": 17,
    "date": "2026-11-29T02:15:00Z",
-   "file": "BRDC_20261129.rnx",
-   "caption": "NAV 2026-11-29 session 01:00-02:00 GPST"
-  },
-  {
-   "id": 22,
-   "date": "2026-11-29T02:16:00Z",
-   "file": "BASE_20261129.ubx",
+   "file": "BASE_20261129.rtcm",
    "caption": "BASE 2026-11-29 session 01:00-02:00 GPST"
   },
   {
-   "id": 23,
-   "date": "2026-11-29T02:17:00Z",
-   "file": "STM1_20261129.ubx",
+   "id": 18,
+   "date": "2026-11-29T02:16:00Z",
+   "file": "STM1_20261129.rtcm",
    "caption": "STM1 2026-11-29 session 01:00-02:00 GPST"
   },
   {
-   "id": 24,
-   "date": "2026-11-29T02:18:00Z",
-   "file": "STM2_20261129.ubx",
+   "id": 19,
+   "date": "2026-11-29T02:17:00Z",
+   "file": "STM2_20261129.rtcm",
    "caption": "STM2 2026-11-29 session 01:00-02:00 GPST"
   },
   {
-   "id": 25,
-   "date": "2026-11-29T02:19:00Z",
-   "file": "STM3_20261129.ubx",
+   "id": 20,
+   "date": "2026-11-29T02:18:00Z",
+   "file": "STM3_20261129.rtcm",
    "caption": "STM3 2026-11-29 session 01:00-02:00 GPST"
   },
   {
-   "id": 26,
+   "id": 21,
    "date": "2026-11-30T02:15:00Z",
-   "file": "BRDC_20261130.rnx",
-   "caption": "NAV 2026-11-30 session 01:00-02:00 GPST"
-  },
-  {
-   "id": 27,
-   "date": "2026-11-30T02:16:00Z",
-   "file": "BASE_20261130.ubx",
+   "file": "BASE_20261130.rtcm",
    "caption": "BASE 2026-11-30 session 01:00-02:00 GPST"
   },
   {
-   "id": 28,
-   "date": "2026-11-30T02:17:00Z",
-   "file": "STM1_20261130.ubx",
+   "id": 22,
+   "date": "2026-11-30T02:16:00Z",
+   "file": "STM1_20261130.rtcm",
    "caption": "STM1 2026-11-30 session 01:00-02:00 GPST"
   },
   {
-   "id": 29,
-   "date": "2026-11-30T02:18:00Z",
-   "file": "STM2_20261130.ubx",
+   "id": 23,
+   "date": "2026-11-30T02:17:00Z",
+   "file": "STM2_20261130.rtcm",
    "caption": "STM2 2026-11-30 session 01:00-02:00 GPST"
   },
   {
-   "id": 30,
-   "date": "2026-11-30T02:19:00Z",
-   "file": "STM3_20261130.ubx",
+   "id": 24,
+   "date": "2026-11-30T02:18:00Z",
+   "file": "STM3_20261130.rtcm",
    "caption": "STM3 2026-11-30 session 01:00-02:00 GPST"
   },
   {
-   "id": 31,
+   "id": 25,
    "date": "2026-12-01T02:15:00Z",
-   "file": "BRDC_20261201.rnx",
-   "caption": "NAV 2026-12-01 session 01:00-02:00 GPST"
-  },
-  {
-   "id": 32,
-   "date": "2026-12-01T02:16:00Z",
-   "file": "BASE_20261201.ubx",
+   "file": "BASE_20261201.rtcm",
    "caption": "BASE 2026-12-01 session 01:00-02:00 GPST"
   },
   {
-   "id": 33,
-   "date": "2026-12-01T02:17:00Z",
-   "file": "STM1_20261201.ubx",
+   "id": 26,
+   "date": "2026-12-01T02:16:00Z",
+   "file": "STM1_20261201.rtcm",
    "caption": "STM1 2026-12-01 session 01:00-02:00 GPST"
   },
   {
-   "id": 34,
-   "date": "2026-12-01T02:18:00Z",
-   "file": "STM2_20261201.ubx",
+   "id": 27,
+   "date": "2026-12-01T02:17:00Z",
+   "file": "STM2_20261201.rtcm",
    "caption": "STM2 2026-12-01 session 01:00-02:00 GPST"
   },
   {
-   "id": 35,
-   "date": "2026-12-01T02:19:00Z",
-   "file": "STM3_20261201.ubx",
+   "id": 28,
+   "date": "2026-12-01T02:18:00Z",
+   "file": "STM3_20261201.rtcm",
    "caption": "STM3 2026-12-01 session 01:00-02:00 GPST"
   },
   {
-   "id": 36,
+   "id": 29,
    "date": "2026-12-02T02:15:00Z",
-   "file": "BRDC_20261202.rnx",
-   "caption": "NAV 2026-12-02 session 01:00-02:00 GPST"
-  },
-  {
-   "id": 37,
-   "date": "2026-12-02T02:16:00Z",
-   "file": "BASE_20261202.ubx",
+   "file": "BASE_20261202.rtcm",
    "caption": "BASE 2026-12-02 session 01:00-02:00 GPST"
   },
   {
-   "id": 38,
-   "date": "2026-12-02T02:17:00Z",
-   "file": "STM1_20261202.ubx",
+   "id": 30,
+   "date": "2026-12-02T02:16:00Z",
+   "file": "STM1_20261202.rtcm",
    "caption": "STM1 2026-12-02 session 01:00-02:00 GPST"
   },
   {
-   "id": 39,
-   "date": "2026-12-02T02:18:00Z",
-   "file": "STM2_20261202.ubx",
+   "id": 31,
+   "date": "2026-12-02T02:17:00Z",
+   "file": "STM2_20261202.rtcm",
    "caption": "STM2 2026-12-02 session 01:00-02:00 GPST"
   },
   {
-   "id": 40,
-   "date": "2026-12-02T02:19:00Z",
-   "file": "STM3_20261202.ubx",
+   "id": 32,
+   "date": "2026-12-02T02:18:00Z",
+   "file": "STM3_20261202.rtcm",
    "caption": "STM3 2026-12-02 session 01:00-02:00 GPST"
   },
   {
-   "id": 41,
+   "id": 33,
    "date": "2026-12-03T02:15:00Z",
-   "file": "BRDC_20261203.rnx",
-   "caption": "NAV 2026-12-03 session 01:00-02:00 GPST"
-  },
-  {
-   "id": 42,
-   "date": "2026-12-03T02:16:00Z",
-   "file": "BASE_20261203.ubx",
+   "file": "BASE_20261203.rtcm",
    "caption": "BASE 2026-12-03 session 01:00-02:00 GPST"
   },
   {
-   "id": 43,
-   "date": "2026-12-03T02:17:00Z",
-   "file": "STM1_20261203.ubx",
+   "id": 34,
+   "date": "2026-12-03T02:16:00Z",
+   "file": "STM1_20261203.rtcm",
    "caption": "STM1 2026-12-03 session 01:00-02:00 GPST"
   },
   {
-   "id": 44,
-   "date": "2026-12-03T02:19:00Z",
-   "file": "STM3_20261203.ubx",
+   "id": 35,
+   "date": "2026-12-03T02:18:00Z",
+   "file": "STM3_20261203.rtcm",
    "caption": "STM3 2026-12-03 session 01:00-02:00 GPST"
   },
   {
-   "id": 45,
+   "id": 36,
    "date": "2026-12-04T02:15:00Z",
-   "file": "BRDC_20261204.rnx",
-   "caption": "NAV 2026-12-04 session 01:00-02:00 GPST"
-  },
-  {
-   "id": 46,
-   "date": "2026-12-04T02:16:00Z",
-   "file": "BASE_20261204.ubx",
+   "file": "BASE_20261204.rtcm",
    "caption": "BASE 2026-12-04 session 01:00-02:00 GPST"
   },
   {
-   "id": 47,
-   "date": "2026-12-04T02:17:00Z",
-   "file": "STM1_20261204.ubx",
+   "id": 37,
+   "date": "2026-12-04T02:16:00Z",
+   "file": "STM1_20261204.rtcm",
    "caption": "STM1 2026-12-04 session 01:00-02:00 GPST"
   },
   {
-   "id": 48,
-   "date": "2026-12-04T02:18:00Z",
-   "file": "STM2_20261204.ubx",
+   "id": 38,
+   "date": "2026-12-04T02:17:00Z",
+   "file": "STM2_20261204.rtcm",
    "caption": "STM2 2026-12-04 session 01:00-02:00 GPST"
   },
   {
-   "id": 49,
-   "date": "2026-12-04T02:19:00Z",
-   "file": "STM3_20261204.ubx",
+   "id": 39,
+   "date": "2026-12-04T02:18:00Z",
+   "file": "STM3_20261204.rtcm",
    "caption": "STM3 2026-12-04 session 01:00-02:00 GPST"
   },
   {
-   "id": 50,
+   "id": 40,
    "date": "2026-12-05T02:15:00Z",
-   "file": "BRDC_20261205.rnx",
-   "caption": "NAV 2026-12-05 session 01:00-02:00 GPST"
-  },
-  {
-   "id": 51,
-   "date": "2026-12-05T02:16:00Z",
-   "file": "BASE_20261205.ubx",
+   "file": "BASE_20261205.rtcm",
    "caption": "BASE 2026-12-05 session 01:00-02:00 GPST"
   },
   {
-   "id": 52,
-   "date": "2026-12-05T02:17:00Z",
-   "file": "STM1_20261205.ubx",
+   "id": 41,
+   "date": "2026-12-05T02:16:00Z",
+   "file": "STM1_20261205.rtcm",
    "caption": "STM1 2026-12-05 session 01:00-02:00 GPST"
   },
   {
-   "id": 53,
-   "date": "2026-12-05T02:18:00Z",
-   "file": "STM2_20261205.ubx",
+   "id": 42,
+   "date": "2026-12-05T02:17:00Z",
+   "file": "STM2_20261205.rtcm",
    "caption": "STM2 2026-12-05 session 01:00-02:00 GPST"
   },
   {
-   "id": 54,
-   "date": "2026-12-05T02:19:00Z",
-   "file": "STM3_20261205.ubx",
+   "id": 43,
+   "date": "2026-12-05T02:18:00Z",
+   "file": "STM3_20261205.rtcm",
    "caption": "STM3 2026-12-05 session 01:00-02:00 GPST"
   },
   {
-   "id": 55,
+   "id": 44,
    "date": "2026-12-06T02:15:00Z",
-   "file": "BRDC_20261206.rnx",
-   "caption": "NAV 2026-12-06 session 01:00-02:00 GPST"
-  },
-  {
-   "id": 56,
-   "date": "2026-12-06T02:16:00Z",
-   "file": "BASE_20261206.ubx",
+   "file": "BASE_20261206.rtcm",
    "caption": "BASE 2026-12-06 session 01:00-02:00 GPST"
   },
   {
-   "id": 57,
-   "date": "2026-12-06T02:17:00Z",
-   "file": "STM1_20261206.ubx",
+   "id": 45,
+   "date": "2026-12-06T02:16:00Z",
+   "file": "STM1_20261206.rtcm",
    "caption": "STM1 2026-12-06 session 01:00-02:00 GPST"
   },
   {
-   "id": 58,
-   "date": "2026-12-06T02:18:00Z",
-   "file": "STM2_20261206.ubx",
+   "id": 46,
+   "date": "2026-12-06T02:17:00Z",
+   "file": "STM2_20261206.rtcm",
    "caption": "STM2 2026-12-06 session 01:00-02:00 GPST"
   },
   {
-   "id": 59,
-   "date": "2026-12-06T02:19:00Z",
-   "file": "STM3_20261206.ubx",
+   "id": 47,
+   "date": "2026-12-06T02:18:00Z",
+   "file": "STM3_20261206.rtcm",
    "caption": "STM3 2026-12-06 session 01:00-02:00 GPST"
   },
   {
-   "id": 60,
+   "id": 48,
    "date": "2026-12-07T02:15:00Z",
-   "file": "BRDC_20261207.rnx",
-   "caption": "NAV 2026-12-07 session 01:00-02:00 GPST"
-  },
-  {
-   "id": 61,
-   "date": "2026-12-07T02:16:00Z",
-   "file": "BASE_20261207.ubx",
+   "file": "BASE_20261207.rtcm",
    "caption": "BASE 2026-12-07 session 01:00-02:00 GPST"
   },
   {
-   "id": 62,
-   "date": "2026-12-07T02:17:00Z",
-   "file": "STM1_20261207.ubx",
+   "id": 49,
+   "date": "2026-12-07T02:16:00Z",
+   "file": "STM1_20261207.rtcm",
    "caption": "STM1 2026-12-07 session 01:00-02:00 GPST"
   },
   {
-   "id": 63,
-   "date": "2026-12-07T02:18:00Z",
-   "file": "STM2_20261207.ubx",
+   "id": 50,
+   "date": "2026-12-07T02:17:00Z",
+   "file": "STM2_20261207.rtcm",
    "caption": "STM2 2026-12-07 session 01:00-02:00 GPST"
   },
   {
-   "id": 64,
-   "date": "2026-12-07T02:19:00Z",
-   "file": "STM3_20261207.ubx",
+   "id": 51,
+   "date": "2026-12-07T02:18:00Z",
+   "file": "STM3_20261207.rtcm",
    "caption": "STM3 2026-12-07 session 01:00-02:00 GPST"
   },
   {
-   "id": 65,
+   "id": 52,
    "date": "2026-12-08T02:15:00Z",
-   "file": "BRDC_20261208.rnx",
-   "caption": "NAV 2026-12-08 session 01:00-02:00 GPST"
-  },
-  {
-   "id": 66,
-   "date": "2026-12-08T02:16:00Z",
-   "file": "BASE_20261208.ubx",
+   "file": "BASE_20261208.rtcm",
    "caption": "BASE 2026-12-08 session 01:00-02:00 GPST"
   },
   {
-   "id": 67,
-   "date": "2026-12-08T02:17:00Z",
-   "file": "STM1_20261208.ubx",
+   "id": 53,
+   "date": "2026-12-08T02:16:00Z",
+   "file": "STM1_20261208.rtcm",
    "caption": "STM1 2026-12-08 session 01:00-02:00 GPST"
   },
   {
-   "id": 68,
-   "date": "2026-12-08T02:18:00Z",
-   "file": "STM2_20261208.ubx",
+   "id": 54,
+   "date": "2026-12-08T02:17:00Z",
+   "file": "STM2_20261208.rtcm",
    "caption": "STM2 2026-12-08 session 01:00-02:00 GPST"
   },
   {
-   "id": 69,
-   "date": "2026-12-08T02:19:00Z",
-   "file": "STM3_20261208.ubx",
+   "id": 55,
+   "date": "2026-12-08T02:18:00Z",
+   "file": "STM3_20261208.rtcm",
    "caption": "STM3 2026-12-08 session 01:00-02:00 GPST"
   }
  ]

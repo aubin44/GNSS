@@ -1,5 +1,6 @@
 // worker.js — traitement complet en direct dans le navigateur (Web Worker)
-import { parseUBX, parseRinexNav, processSession } from "./gnss-core.js";
+import { processSession } from "./gnss-core.js";
+import { parseRTCM } from "./rtcm3.js";
 import { buildSeries } from "./series.js";
 
 self.onmessage = async (ev) => {
@@ -12,24 +13,24 @@ self.onmessage = async (ev) => {
     const jobs = [];
     for (const s of manifest.sessions) for (const st of manifest.stations) if (stations.includes(st)) jobs.push({ s, st });
     const raw = {};
-    const cacheNav = {}, cacheBase = {};
+    const cacheBase = {};
     const t0 = performance.now();
     for (let j = 0; j < jobs.length; j++) {
       const { s, st } = jobs[j];
       const post = (f, msg) => self.postMessage({ type: "progress", done: j + f, total: jobs.length, msg: `${s.date} · ${st} — ${msg}` });
       post(0, "téléchargement des fichiers bruts");
       const rec = { date: s.date, station: st };
-      if (!cacheNav[s.date]) cacheNav[s.date] = parseRinexNav(await get(s.nav));
       const bFile = s.files[manifest.base.id];
-      if (bFile && !cacheBase[s.date]) cacheBase[s.date] = parseUBX(await get(bFile, true));
+      if (bFile && !cacheBase[s.date]) cacheBase[s.date] = parseRTCM(await get(bFile, true));
       if (!bFile) Object.assign(rec, { ok: false, reason: "Fichier de la base manquant" });
       else if (!s.files[st]) Object.assign(rec, { ok: false, reason: "Fichier de la station manquant (transfert non reçu)" });
       else {
         const buf = await get(s.files[st], true);
-        const rover = parseUBX(buf);
-        self.postMessage({ type: "log", text: `${s.date} ${st} : ${rover.epochs.length} époques UBX-RXM-RAWX (${(buf.byteLength / 1024).toFixed(0)} ko)` });
-        Object.assign(rec, processSession(cacheBase[s.date], rover, cacheNav[s.date], manifest.base.xyz,
+        const rover = parseRTCM(buf);
+        self.postMessage({ type: "log", text: `${s.date} ${st} : ${rover.epochs.length} époques RTCM3 MSM7, ${rover.frames} trames (${(buf.byteLength / 1024).toFixed(0)} ko)` });
+        Object.assign(rec, processSession(cacheBase[s.date], rover, cacheBase[s.date].ephs, manifest.base.xyz,
           { elMask, ratioMin, onProgress: (f, m) => post(f, m) }));
+        rec.rtcm = { frames: rover.frames, bad: rover.badFrames, ephs: Object.keys(cacheBase[s.date].ephs).length };
       }
       (raw[st] = raw[st] || []).push(rec);
       self.postMessage({ type: "session", rec: summarize(rec) });
@@ -48,6 +49,6 @@ self.onmessage = async (ev) => {
 function summarize(r) {
   return r.ok
     ? { date: r.date, station: r.station, ok: true, fixed: r.fixed, ratio: r.ratio, e: r.baseline.e, n: r.baseline.n, u: r.baseline.u,
-        sigma: r.sigma, nEpochs: r.nEpochs, nSatMean: r.nSatMean, slips: r.slips, log: r.log }
+        sigma: r.sigma, nEpochs: r.nEpochs, nSatMean: r.nSatMean, slips: r.slips, rtcm: r.rtcm, refSat: r.refSat, log: r.log }
     : { date: r.date, station: r.station, ok: false, reason: r.reason, log: r.log || [] };
 }

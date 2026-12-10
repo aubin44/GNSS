@@ -24,8 +24,8 @@ const median = (a) => { const s = [...a].sort((x, y) => x - y); return s.length 
 // Les éphémérides diffusées sont valables ±2 h : on met en commun celles des différents fichiers
 const files = readdirSync(DIR).filter((f) => f.endsWith(".ubx")).sort();
 const pool = {};
-for (const fn of files) for (const [prn, l] of Object.entries(parseUBXNav(readFileSync(join(DIR, fn))).ephs))
-  for (const e of l) { pool[prn] = pool[prn] || []; if (!pool[prn].some((x) => x.iode === e.iode && x.toe === e.toe)) pool[prn].push(e); }
+for (const fn of files) for (const [sat, l] of Object.entries(parseUBXNav(readFileSync(join(DIR, fn))).ephs))
+  for (const e of l) { pool[sat] = pool[sat] || []; if (!pool[sat].some((x) => x.iode === e.iode && x.toe === e.toe)) pool[sat].push(e); }
 
 const out = { generated: new Date().toISOString(), source: "github.com/nekosaif/mtrtk — tests/fixtures (licence MIT, © Mollah Md Saif)",
   ephemerisPool: Object.keys(pool).map(Number).sort((a, b) => a - b), files: [] };
@@ -34,7 +34,7 @@ for (const fn of files) {
   const buf = readFileSync(join(DIR, fn));
   const obs = parseUBX(buf), nav = parseUBXNav(buf);
   const pvt = new Map(nav.pvt.map((p) => [Math.round(p.tow), p]));
-  const gps = new Set(); obs.epochs.forEach((e) => e.meas.forEach((m) => gps.add(m.prn)));
+  const gps = new Set(); obs.epochs.forEach((e) => e.meas.forEach((m) => gps.add(m.sat)));
   const rec = { file: fn, bytes: buf.length, week: obs.epochs[0]?.week, tow0: obs.epochs[0]?.tow, epochs: obs.epochs.length,
     badChecksums: obs.badChecksums ?? 0, gpsSatellites: gps.size, ephemeridesInFile: Object.keys(nav.ephs).length, pvt: nav.pvt.length };
 
@@ -44,19 +44,19 @@ for (const fn of files) {
     const p = pvt.get(Math.round(ep.tow)); if (!p) continue;
     const r = geo2ecef(p.lat, p.lon, p.h); const [la, lo] = ecef2geo(r);
     const row = [];
-    for (const m of ep.meas.filter((m) => m.band === "L1")) {
-      const e = selectEph(pool, m.prn, ep.tow); if (!e) continue;
+    for (const m of ep.meas.filter((m) => m.band === 1)) {
+      const e = selectEph(pool, m.sat, ep.tow); if (!e) continue;
       const g = geomRange(e, ep.tow, r); const el = Math.asin(ecef2enu(g.los, la, lo)[2]);
       if (el < 5 * D2R) continue;
-      row.push({ prn: m.prn, el, v: m.pr - (g.rho - C * g.dts + tropo(la, p.h, el)) });
+      row.push({ prn: m.prn, sat: m.sat, el, v: m.pr - (g.rho - C * g.dts + tropo(la, p.h, el)) });
     }
     const clk = median(row.map((x) => x.v));
     for (const x of row) { (perSat[x.prn] = perSat[x.prn] || { el: [], r: [] }); perSat[x.prn].el.push(x.el / D2R); perSat[x.prn].r.push(x.v - clk); }
   }
   rec.satellites = Object.entries(perSat).map(([prn, s]) => ({ prn: +prn, elev: +median(s.el).toFixed(0), resid: +median(s.r).toFixed(1) }))
     .sort((a, b) => b.elev - a.elev);
-  const excluded = new Set(rec.satellites.filter((s) => Math.abs(s.resid) > 10).map((s) => s.prn));
-  rec.excluded = [...excluded];
+  const excluded = new Set(rec.satellites.filter((s) => Math.abs(s.resid) > 10).map((s) => "G" + String(s.prn).padStart(2, "0")));
+  rec.excluded = [...excluded].map((s) => +s.slice(1));
 
   // 3. SPP, avec et sans les satellites aberrants
   const run = (excl) => {

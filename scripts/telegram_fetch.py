@@ -2,9 +2,9 @@
 """
 Réception des fichiers bruts publiés dans le canal Telegram → docs/data/brut/AAAAMMJJ/
 
-Chaque message du canal porte UN fichier et une légende qui commence par le nom de la station :
-    fichier  STM1_20261125.ubx      légende  "STM1 2026-11-25 ..."
-    fichier  BRDC_20261125.rnx      légende  "NAV 2026-11-25 ..."   (navigation du jour, envoyée par la base)
+Chaque message du canal porte UN fichier RTCM3 et une légende qui commence par le nom de la station :
+    fichier  STM1_20261125.rtcm     légende  "STM1 2026-11-25 ..."
+    fichier  BASE_20261125.rtcm     légende  "BASE 2026-11-25 ..."  (contient aussi les éphémérides)
 La station est lue dans la légende et contrôlée avec le nom du fichier.
 
 Sources (choisie automatiquement dans cet ordre, ou forcée avec --source) :
@@ -33,10 +33,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BRUT = os.path.join(ROOT, "docs", "data", "brut")
 ETAT = os.path.join(ROOT, "docs", "data", "telegram_etat.json")
 CANAL_SIM = os.path.join(ROOT, "sim", "canal_telegram")
-# Le fichier est le flux UBX brut du ZED-F9P, éventuellement compressé (.gz) par la station.
-# Extensions acceptées pour les observations : .ubx, .bin, .log (+ .gz) ; pour la navigation : .rnx (+ .gz).
-RE_OBS = re.compile(r"([A-Za-z0-9]+)_(\d{8})\.(?:ubx|bin|log)(\.gz)?", re.I)
-RE_NAV = re.compile(r"BRDC_(\d{8})\.rnx(\.gz)?", re.I)
+# Le fichier est le flux RTCM3 brut du LG290P, éventuellement compressé (.gz) par la station.
+# Extensions acceptées : .rtcm, .rtcm3, .bin, .log, avec ou sans .gz.
+RE_OBS = re.compile(r"([A-Za-z0-9]+)_(\d{8})\.(?:rtcm3?|bin|log)(\.gz)?", re.I)
 
 
 def charger_etat():
@@ -47,11 +46,11 @@ def charger_etat():
 
 def classer(nom, legende):
     """Retourne (jour, station, nom_normalisé) ou None si le fichier n'est pas attendu."""
-    m, n = RE_OBS.fullmatch(nom), RE_NAV.fullmatch(nom)
-    if not (m or n):
+    m = RE_OBS.fullmatch(nom)
+    if not m:
         return None
-    jour, station = (m.group(2), m.group(1).upper()) if m else (n.group(1), "NAV")
-    normal = f"{station}_{jour}.ubx" if m else f"BRDC_{jour}.rnx"
+    jour, station = m.group(2), m.group(1).upper()
+    normal = f"{station}_{jour}.rtcm"
     tete = (legende or "").split()[:1]
     if tete and tete[0].upper() != station:
         print(f"  ⚠ légende « {tete[0]} » ≠ nom de fichier « {station} » : le nom de fichier fait foi")

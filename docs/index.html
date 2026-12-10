@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GNSS Schwarzsee — traitement et précision</title>
-<meta name="description" content="Traitement automatique des fichiers bruts ZED-F9P (base–mobile) et précision obtenue.">
+<meta name="description" content="Traitement automatique des fichiers bruts RTCM3 du Quectel LG290P (base–mobile) et précision obtenue.">
 <link rel="icon" href="img/logo.svg" type="image/svg+xml">
 <link rel="stylesheet" href="css/style.css">
 <script src="vendor/chart.umd.js"></script>
@@ -20,7 +20,7 @@
     <a class="btn ghost" href="data/resultats.csv">CSV</a>
     <a class="btn ghost" href="https://github.com/aubin44/GNSS/tree/main/docs/data/brut">Fichiers bruts</a>
   </div>
-  <span class="badge">Séries : données simulées au format ZED-F9P · Lecture validée sur de vrais fichiers ZED-F9P</span>
+  <span class="badge">GPS + Galileo · bi-fréquence · séries simulées au format RTCM3 du LG290P</span>
 </div></header>
 <nav class="top"><div class="wrap">
   <a href="#chaine">Chaîne</a><a href="#resultats">Résultats</a><a href="#precision">Précision</a><a href="#reel">Fichiers réels</a><a href="#live">Recalcul</a>
@@ -30,11 +30,12 @@
   <h2>Chaîne de traitement</h2>
   <ol class="flow">
     <li><b>Réception</b><span>Canal Telegram : un fichier par message, légende « STM1 2026-12-08 … »</span></li>
-    <li><b>Archivage</b><span><code>docs/data/brut/AAAAMMJJ/</code> — fichiers UBX + navigation du jour</span></li>
+    <li><b>Décodage</b><span>RTCM3 : MSM7 (1077 GPS, 1097 Galileo), éphémérides 1019/1046 et position 1005 dans le flux de la base</span></li>
     <li><b>Tri</b><span>Registre SHA-256 : une session déjà traitée n'est pas recalculée</span></li>
-    <li><b>Calcul</b><span>Doubles différences code + phase L1/L2, ambiguïtés LAMBDA (ratio ≥ 3)</span></li>
+    <li><b>Calcul</b><span>Doubles différences code + phase, une référence par constellation, LAMBDA (ratio ≥ 3)</span></li>
     <li><b>Sorties</b><span>Excel <code>resultats/</code>, CSV, cette page</span></li>
   </ol>
+  <p class="meta" id="rtcmMeta"></p>
   <p class="meta" id="runMeta"></p>
   <details><summary>Derniers fichiers reçus</summary><div class="tablewrap"><table id="recusTable"><thead><tr><th>Message</th><th>Reçu le</th><th>Station</th><th>Fichier</th><th class="num">Taille</th><th>Source</th></tr></thead><tbody></tbody></table></div></details>
 </div></section>
@@ -47,7 +48,7 @@
     <div class="card"><h4>Déplacement horizontal dans la direction du mouvement</h4><div class="chartbox"><canvas id="chartH"></canvas></div></div>
     <div class="card"><h4>Déplacement vertical</h4><div class="chartbox"><canvas id="chartU"></canvas></div></div>
   </div>
-  <details><summary>Détail des sessions</summary><div class="tablewrap"><table id="sessionsTable"><thead><tr><th>Date</th><th>Statut</th><th class="num">Ratio</th><th class="num">dE</th><th class="num">dN</th><th class="num">dU (mm)</th><th class="num">σ E/N/U (mm)</th><th class="num">Sat.</th><th>Remarque</th></tr></thead><tbody></tbody></table></div></details>
+  <details><summary>Détail des sessions</summary><div class="tablewrap"><table id="sessionsTable"><thead><tr><th>Date</th><th>Statut</th><th class="num">Ratio</th><th class="num">dE</th><th class="num">dN</th><th class="num">dU (mm)</th><th class="num">σ E/N/U (mm)</th><th class="num">Sat.</th><th class="num">Références</th><th>Remarque</th></tr></thead><tbody></tbody></table></div></details>
 </div></section>
 
 <section id="precision"><div class="wrap">
@@ -56,15 +57,11 @@
     <span class="seg" id="tgtMode"><button data-m="truth" class="on">Écart à la vérité</button><button data-m="trend">Écart à la tendance</button></span></p>
   <div class="grid g3" id="targets"></div>
   <div class="tablewrap" style="margin-top:18px"><table id="precisionTable"><thead><tr><th>Station</th><th class="num">RMS H</th><th class="num">95 % H</th><th class="num">RMS U</th><th class="num">σ formel H / U</th><th class="num">Erreur sur la vitesse</th></tr></thead><tbody></tbody></table></div>
-  <ul class="short">
-    <li><b>Horizontal : ≈ 3 mm</b> par session fixée. <b>Vertical : ≈ 2 cm</b> (troposphère résiduelle entre base et mobiles à altitudes différentes).</li>
-    <li>Les σ formels (≈ 0,5 mm) sont trop optimistes : la précision se lit sur la dispersion jour après jour.</li>
-    <li>Sessions non fixées (bruit élevé, fichier manquant) : signalées, exclues des vitesses.</li>
-  </ul>
+  <ul class="short" id="precNotes"></ul>
 </div></section>
 
 <section id="reel" class="alt"><div class="wrap">
-  <h2>Validation sur de vrais fichiers ZED-F9P</h2>
+  <h2>Validation du moteur sur de vraies données</h2>
   <p class="lead" id="reelLead"></p>
   <div class="grid g2">
     <div class="card"><h4>Positionnement par code vs solution du récepteur</h4><div class="chartbox sq"><canvas id="chartReel"></canvas></div></div>

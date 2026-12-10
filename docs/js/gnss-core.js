@@ -11,13 +11,19 @@
 // (GitHub Actions) et par docs/js/worker.js (traitement en direct sur le site).
 
 export const CLIGHT = 299792458.0;
-const MU = 3.986005e14;
+const MU = 3.986005e14;          // GPS (IS-GPS-200)
+const MU_SYS = { G: 3.986005e14, E: 3.986004418e14, C: 3.986004418e14 };
+const FREL_SYS = { G: -4.442807633e-10, E: -4.442807309e-10, C: -4.442807309e-10 };
+// Bandes utilisées pour les doubles différences, par système (2 par système).
+export const BANDES = { G: [1, 2], E: [1, 5] };
 const OMGE = 7.2921151467e-5;
 const F_REL = -4.442807633e-10;
 export const FREQ = { L1: 1575.42e6, L2: 1227.60e6 };
 export const LAMBDA = { L1: CLIGHT / FREQ.L1, L2: CLIGHT / FREQ.L2 };
 
-// ------------------------------------------------------------------ UBX
+// ------------------------------------------------------------------ UBX (u-blox)
+// Conservé pour la validation du moteur sur de vrais fichiers ZED-F9P (docs/data/reel/).
+// La chaîne de production lit du RTCM3 (docs/js/rtcm3.js), format de sortie du LG290P.
 export function parseUBX(buffer) {
   const u8 = new Uint8Array(buffer);
   const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
@@ -38,10 +44,12 @@ export function parseUBX(buffer) {
         const q = p + 16 + 32 * k;
         const gnss = u8[q + 20], sv = u8[q + 21], sig = u8[q + 22], trk = u8[q + 30];
         if (gnss !== 0) continue; // GPS uniquement dans cette version
-        const band = sig === 0 ? "L1" : (sig === 3 || sig === 4) ? "L2" : null;
+        const band = sig === 0 ? 1 : (sig === 3 || sig === 4) ? 2 : null;
         if (!band) continue;
+        const freq = band === 1 ? FREQ.L1 : FREQ.L2;
         meas.push({
-          prn: sv, band,
+          sat: "G" + String(sv).padStart(2, "0"), sys: "G", prn: sv, band,
+          code: band === 1 ? "1C" : "2L", freq, lam: CLIGHT / freq,
           pr: (trk & 1) ? dv.getFloat64(q, true) : NaN,
           cp: (trk & 2) ? dv.getFloat64(q + 8, true) : NaN,
           dop: dv.getFloat32(q + 16, true),
@@ -110,7 +118,9 @@ export function parseUBXNav(buffer) {
               OMGd: s(w3[8], 24) * 2 ** -43 * PI, idot: s(bits(w3[9], 9, 14), 14) * 2 ** -43 * PI,
               week: week !== null ? week - ((week - wn10) % 1024) : wn10,
             };
-            const list = (ephs[prn] = ephs[prn] || []);
+            const sat = "G" + String(prn).padStart(2, "0");
+            e.sat = sat; e.sys = "G";
+            const list = (ephs[sat] = ephs[sat] || []);
             if (!list.some((x) => x.iode === e.iode && x.toe === e.toe)) list.push(e);
           }
         }
@@ -155,8 +165,8 @@ export function parseRinexNav(text) {
 
 function wrapWeek(t) { if (t > 302400) return t - 604800; if (t < -302400) return t + 604800; return t; }
 
-export function selectEph(ephs, prn, tow) {
-  const list = ephs[prn];
+export function selectEph(ephs, sat, tow) {
+  const list = ephs[sat];
   if (!list) return null;
   let best = null, bd = Infinity;
   for (const e of list) {
@@ -170,7 +180,8 @@ export function selectEph(ephs, prn, tow) {
 export function satPosClk(e, t) {
   const tk = wrapWeek(t - e.toe);
   const A = e.sqrtA * e.sqrtA;
-  const n = Math.sqrt(MU / (A * A * A)) + e.deln;
+  const mu = MU_SYS[e.sys] || MU;
+  const n = Math.sqrt(mu / (A * A * A)) + e.deln;
   const M = e.M0 + n * tk;
   let E = M;
   for (let k = 0; k < 30; k++) { const En = M + e.e * Math.sin(E); if (Math.abs(En - E) < 1e-14) { E = En; break; } E = En; }
@@ -185,7 +196,8 @@ export function satPosClk(e, t) {
   const O = e.OMG0 + (e.OMGd - OMGE) * tk - OMGE * e.toe;
   const pos = [xp * Math.cos(O) - yp * Math.cos(inc) * Math.sin(O), xp * Math.sin(O) + yp * Math.cos(inc) * Math.cos(O), yp * Math.sin(inc)];
   const dt = wrapWeek(t - e.toc);
-  const dts = e.af0 + e.af1 * dt + e.af2 * dt * dt + F_REL * e.e * e.sqrtA * sinE - e.tgd;
+  const frel = FREL_SYS[e.sys] || F_REL;
+  const dts = e.af0 + e.af1 * dt + e.af2 * dt * dt + frel * e.e * e.sqrtA * sinE - e.tgd;
   return { pos, dts };
 }
 
@@ -398,14 +410,17 @@ export function lambda(a, Qrows, m = 2) {
 
 // ------------------------------------------------------------------ SPP (horloge récepteur, position approchée)
 function spp(epoch, ephs, x0, fixedPos, maskDeg = 10, exclude = null) {
-  const obs = epoch.meas.filter((m) => m.band === "L1" && isFinite(m.pr) && !(exclude && exclude.has(m.prn)));
+  const dispo = new Set(epoch.meas.map((m) => m.sys));
+  const sysSpp = dispo.has("G") ? "G" : [...dispo][0];
+  const obs = epoch.meas.filter((m) => m.sys === sysSpp && m.band === BANDES[m.sys][0] &&
+    isFinite(m.pr) && !(exclude && exclude.has(m.sat)));
   let x = [...x0, 0], nsat = 0, lastRes = [], lastPrn = [];
   const nIt = fixedPos || Math.hypot(...x0) > 1e6 ? 8 : 15;
   for (let it = 0; it < nIt; it++) {
     const rows = [], res = [], prns = [];
     const coarse = !fixedPos && Math.hypot(...x0) < 1e6 && it < 4; // départ au centre de la Terre : pas de masque tant que la position n'a pas convergé
     for (const m of obs) {
-      const e = selectEph(ephs, m.prn, epoch.tow);
+      const e = selectEph(ephs, m.sat, epoch.tow);
       if (!e) continue;
       const g = geomRange(e, epoch.tow - x[3] / CLIGHT, x);
       const el = Math.hypot(x[0], x[1]) > 1e6 ? elevation(x, g.los) : Math.PI / 2;
@@ -414,7 +429,7 @@ function spp(epoch, ephs, x0, fixedPos, maskDeg = 10, exclude = null) {
       const T = !coarse && Math.hypot(x[0], x[1]) > 1e6 ? tropo(lat, h, el) : 0;
       res.push(m.pr - (g.rho + x[3] - CLIGHT * g.dts + T));
       rows.push([-g.los[0], -g.los[1], -g.los[2], 1]);
-      prns.push(m.prn);
+      prns.push(m.sat);
     }
     const np = fixedPos ? 1 : 4;
     if (rows.length < np + 1) return null;
@@ -474,77 +489,103 @@ export function processSession(base, rover, ephs, baseXYZ, opt = {}) {
   const [blat, blon, bh] = ecef2geo(baseXYZ);
   log.push(`Position approchée du mobile (SPP) à ${Math.hypot(xr[0] - baseXYZ[0], xr[1] - baseXYZ[1], xr[2] - baseXYZ[2]).toFixed(1)} m de la base`);
 
-  // 2. Arcs de phase (sauts de cycle : remise à zéro du locktime ou saut de la combinaison géométrie-libre)
-  const arc = {}; // clé "rcv:prn:band" -> {id, lastLock, lastGF}
+  // 2. Arcs de phase (saut de cycle : remise à zéro du compteur de verrouillage
+  //    ou saut de la combinaison géométrie-libre entre les deux bandes)
+  const arc = {};                     // "récepteur:satellite:bande" -> {id, lastLock, lastGF}
   let arcSeq = 0, slips = 0;
-  const arcId = (rcv, m, gf) => {
-    const k = `${rcv}:${m.prn}:${m.band}`;
+  const arcId = (rcv, sat, m, gf) => {
+    const k = `${rcv}:${sat}:${m.band}`;
     const a = arc[k];
-    let newArc = !a || m.lock < a.lastLock || (a.lastGF !== undefined && gf !== undefined && Math.abs(gf - a.lastGF) > 0.05);
-    if (a && newArc) slips++;
-    if (newArc) arc[k] = { id: ++arcSeq, lastLock: m.lock, lastGF: gf };
+    const neuf = !a || m.lock < a.lastLock || (a.lastGF !== undefined && gf !== undefined && Math.abs(gf - a.lastGF) > 0.05);
+    if (a && neuf) slips++;
+    if (neuf) arc[k] = { id: ++arcSeq, lastLock: m.lock, lastGF: gf };
     else { a.lastLock = m.lock; a.lastGF = gf; }
     return arc[k].id;
   };
 
-  // 3. Construction des simples différences par époque
+  // 3. Simples différences base → mobile, par époque et par satellite
+  //    Chaque satellite doit fournir ses deux bandes (BANDES[système]) sur les deux récepteurs.
+  const choisir = (ep) => {                     // satellite -> bande -> meilleure mesure (C/N0 le plus fort)
+    const o = {};
+    for (const m of ep.meas) {
+      if (!BANDES[m.sys] || !BANDES[m.sys].includes(m.band)) continue;
+      const s = (o[m.sat] = o[m.sat] || {});
+      if (!s[m.band] || m.cno > s[m.band].cno) s[m.band] = m;
+    }
+    return o;
+  };
   const epochsSD = [];
   for (const p of good) {
-    const byPrn = (ep) => {
-      const o = {};
-      for (const m of ep.meas) (o[m.prn] = o[m.prn] || {})[m.band] = m;
-      return o;
-    };
-    const ob = byPrn(p.b), orv = byPrn(p.r);
+    const ob = choisir(p.b), orv = choisir(p.r);
     const sats = [];
-    for (const prn of Object.keys(orv)) {
-      const r = orv[prn], b = ob[prn];
-      if (!b || !r.L1 || !r.L2 || !b.L1 || !b.L2) continue;
-      if (![r.L1.cp, r.L2.cp, b.L1.cp, b.L2.cp, r.L1.pr, b.L1.pr].every(isFinite)) continue;
-      const e = selectEph(ephs, +prn, p.r.tow);
+    for (const sat of Object.keys(orv)) {
+      const r = orv[sat], bb = ob[sat];
+      if (!bb) continue;
+      const sys = sat[0], bandes = BANDES[sys];
+      if (!bandes.every((k) => r[k] && bb[k] && isFinite(r[k].cp) && isFinite(bb[k].cp) && isFinite(r[k].pr) && isFinite(bb[k].pr))) continue;
+      const e = selectEph(ephs, sat, p.r.tow);
       if (!e) continue;
       const gb = geomRange(e, p.b.tow - p.cb, baseXYZ);
       const gr = geomRange(e, p.r.tow - p.cr, xr);
       const elr = elevation(xr, gr.los), elb = elevation(baseXYZ, gb.los);
       if (elr < elMask || elb < elMask) continue;
-      const gfR = r.L1.cp * LAMBDA.L1 - r.L2.cp * LAMBDA.L2, gfB = b.L1.cp * LAMBDA.L1 - b.L2.cp * LAMBDA.L2;
-      sats.push({
-        prn: +prn, el: Math.min(elr, elb), e,
-        tb: p.b.tow - p.cb, tr: p.r.tow - p.cr,
-        L1: r.L1.cp * LAMBDA.L1 - b.L1.cp * LAMBDA.L1, L2: r.L2.cp * LAMBDA.L2 - b.L2.cp * LAMBDA.L2,
-        P1: r.L1.pr - b.L1.pr, P2: r.L2.pr - b.L2.pr,
-        arc1: `${arcId("r", r.L1, gfR)}-${arcId("b", b.L1, gfB)}`,
-        arc2: `${arcId("r", r.L2, gfR)}-${arcId("b", b.L2, gfB)}`,
-        Tb: tropo(blat, bh, elb),
-      });
+      const [b1, b2] = bandes;
+      const gfR = r[b1].cp * r[b1].lam - r[b2].cp * r[b2].lam;
+      const gfB = bb[b1].cp * bb[b1].lam - bb[b2].cp * bb[b2].lam;
+      const L = {}, P = {}, lam = {}, arcs = {};
+      for (const k of bandes) {
+        L[k] = r[k].cp * r[k].lam - bb[k].cp * bb[k].lam;
+        P[k] = r[k].pr - bb[k].pr;
+        lam[k] = r[k].lam;
+        arcs[k] = `${arcId("r", sat, r[k], gfR)}-${arcId("b", sat, bb[k], gfB)}`;
+      }
+      sats.push({ sat, sys, el: Math.min(elr, elb), e, tb: p.b.tow - p.cb, tr: p.r.tow - p.cr,
+        L, P, lam, arcs, Tb: tropo(blat, bh, elb) });
     }
     if (sats.length >= 5) epochsSD.push({ tow: p.r.tow, sats });
   }
   if (epochsSD.length < 20) return { ok: false, reason: "Trop peu d'époques avec ≥ 5 satellites communs", log };
   if (slips) log.push(`${slips} saut(s) de cycle détecté(s) → nouvelles ambiguïtés`);
 
-  // 4. Satellite de référence : présent le plus longtemps, puis le plus haut
+  // 4. Un satellite de référence PAR SYSTÈME : le plus souvent présent, puis le plus haut.
+  //    Indispensable en multi-constellation : les biais inter-systèmes ne s'éliminent
+  //    que dans des doubles différences formées à l'intérieur d'un même système.
   const cnt = {}, elsum = {};
-  for (const ep of epochsSD) for (const s of ep.sats) { cnt[s.prn] = (cnt[s.prn] || 0) + 1; elsum[s.prn] = (elsum[s.prn] || 0) + s.el; }
-  const refPrn = +Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a] || elsum[b] / cnt[b] - elsum[a] / cnt[a])[0];
-  const used = epochsSD.filter((ep) => ep.sats.some((s) => s.prn === refPrn));
-  log.push(`Satellite de référence G${String(refPrn).padStart(2, "0")} ; ${used.length} époques retenues`);
+  for (const ep of epochsSD) for (const s of ep.sats) { cnt[s.sat] = (cnt[s.sat] || 0) + 1; elsum[s.sat] = (elsum[s.sat] || 0) + s.el; }
+  const refs = {};
+  for (const sys of new Set(Object.keys(cnt).map((k) => k[0]))) {
+    const cand = Object.keys(cnt).filter((k) => k[0] === sys)
+      .sort((a, b2) => cnt[b2] - cnt[a] || elsum[b2] / cnt[b2] - elsum[a] / cnt[a]);
+    if (cand.length >= 2) refs[sys] = cand[0];     // il faut au moins une double différence
+  }
+  const systemes = Object.keys(refs);
+  if (!systemes.length) return { ok: false, reason: "Aucun système avec au moins deux satellites communs", log };
+  // On ne garde que les époques où chaque système utilisé dispose de son satellite de référence
+  const used = epochsSD.filter((ep) => systemes.every((sys) =>
+    !ep.sats.some((s) => s.sys === sys) || ep.sats.some((s) => s.sat === refs[sys])));
+  if (used.length < 20) return { ok: false, reason: "Trop peu d'époques avec les satellites de référence", log };
+  log.push(`Références : ${systemes.map((sy) => refs[sy]).join(", ")} ; ${used.length} époques retenues`);
   const nsatMean = used.reduce((s, ep) => s + ep.sats.length, 0) / used.length;
+  const parSysteme = {};
+  for (const ep of used) for (const s of ep.sats) parSysteme[s.sys] = (parSysteme[s.sys] || 0) + 1;
 
-  // 5. Index des ambiguïtés DD (par satellite, arc, fréquence et arc du satellite de référence)
+  // 5. Index des ambiguïtés DD : satellite, bande, arc du satellite et arc de la référence
   const ambIndex = new Map();
-  const ambKey = (s, ref, band) => `${s.prn}|${band}|${band === "L1" ? s.arc1 : s.arc2}|${band === "L1" ? ref.arc1 : ref.arc2}`;
+  const ambKey = (s, ref, band) => `${s.sat}|${band}|${s.arcs[band]}|${ref.arcs[band]}`;
   for (const ep of used) {
-    const ref = ep.sats.find((s) => s.prn === refPrn);
-    for (const s of ep.sats) if (s.prn !== refPrn) for (const band of ["L1", "L2"]) {
-      const k = ambKey(s, ref, band);
-      if (!ambIndex.has(k)) ambIndex.set(k, ambIndex.size);
+    for (const s of ep.sats) {
+      const ref = ep.sats.find((q) => q.sat === refs[s.sys]);
+      if (!ref || s.sat === ref.sat) continue;
+      for (const band of BANDES[s.sys]) {
+        const k = ambKey(s, ref, band);
+        if (!ambIndex.has(k)) ambIndex.set(k, ambIndex.size);
+      }
     }
   }
   const na2 = ambIndex.size, nx = 3 + na2;
   const sigPh = 0.003, sigCode = 0.3;
 
-  // 6. Moindres carrés itératifs (doubles différences)
+  // 6. Moindres carrés itératifs sur les doubles différences
   let x = [...xr];
   let ambF = new Float64Array(na2), Qfull = null, vtpv = 0, nobs = 0;
   const totalIt = 4;
@@ -554,44 +595,49 @@ export function processSession(base, rover, ephs, baseXYZ, opt = {}) {
     const [rlat, , rh] = ecef2geo(x);
     used.forEach((ep, ei) => {
       if (ei % 10 === 0) prog(0.05 + 0.75 * (it + ei / used.length) / totalIt, `Moindres carrés, itération ${it + 1}/${totalIt}`);
-      const ref = ep.sats.find((s) => s.prn === refPrn);
       const geo = (s) => {
         const gr = geomRange(s.e, s.tr, x), gb = geomRange(s.e, s.tb, baseXYZ);
-        const elr = elevation(x, gr.los);
-        return { sd: gr.rho - gb.rho + tropo(rlat, rh, elr) - s.Tb, los: gr.los };
+        return { sd: gr.rho - gb.rho + tropo(rlat, rh, elevation(x, gr.los)) - s.Tb, los: gr.los };
       };
-      const gref = geo(ref);
-      const others = ep.sats.filter((s) => s.prn !== refPrn);
-      const n = others.length;
-      // covariance DD : diag(σi²) + σref² (corrélation par le satellite de référence)
+      const cache = new Map();
+      const geoC = (s) => { if (!cache.has(s.sat)) cache.set(s.sat, geo(s)); return cache.get(s.sat); };
       const w = (s) => { const f = 1 / Math.sin(s.el); return 2 * (0.5 + 0.5 * f) ** 2; };
-      const wref = w(ref);
-      for (const type of ["L1", "L2", "P1", "P2"]) {
-        const sig2 = type[0] === "L" ? sigPh * sigPh : sigCode * sigCode;
-        const Cm = zeros(n, n);
-        for (let i = 0; i < n; i++) { for (let j = 0; j < n; j++) Cm[i][j] = sig2 * wref; Cm[i][i] += sig2 * w(others[i]); }
-        const W = invSPD(Cm);
-        const A = [], l = [];
-        others.forEach((s) => {
-          const g = geo(s);
-          const row = new Float64Array(nx);
-          for (let c = 0; c < 3; c++) row[c] = -(g.los[c] - gref.los[c]);
-          let obs = s[type] - ref[type], model = g.sd - gref.sd;
-          if (type[0] === "L") {
-            const k = ambIndex.get(ambKey(s, ref, type));
-            row[3 + k] = LAMBDA[type];
-            model += LAMBDA[type] * ambF[k];
+
+      for (const sys of systemes) {
+        const ref = ep.sats.find((q) => q.sat === refs[sys]);
+        if (!ref) continue;
+        const others = ep.sats.filter((s) => s.sys === sys && s.sat !== ref.sat);
+        const n = others.length;
+        if (!n) continue;
+        const gref = geoC(ref), wref = w(ref);
+        for (const band of BANDES[sys]) for (const type of ["L", "P"]) {
+          const sig2 = type === "L" ? sigPh * sigPh : sigCode * sigCode;
+          const Cm = zeros(n, n);
+          for (let i = 0; i < n; i++) { for (let j = 0; j < n; j++) Cm[i][j] = sig2 * wref; Cm[i][i] += sig2 * w(others[i]); }
+          const W = invSPD(Cm);
+          const A = [], l = [];
+          others.forEach((s) => {
+            const g = geoC(s);
+            const row = new Float64Array(nx);
+            for (let c = 0; c < 3; c++) row[c] = -(g.los[c] - gref.los[c]);
+            let obs = (type === "L" ? s.L[band] - ref.L[band] : s.P[band] - ref.P[band]);
+            let model = g.sd - gref.sd;
+            if (type === "L") {
+              const k = ambIndex.get(ambKey(s, ref, band));
+              row[3 + k] = s.lam[band];
+              model += s.lam[band] * ambF[k];
+            }
+            A.push(row); l.push(obs - model);
+          });
+          for (let i = 0; i < n; i++) {
+            const WA = new Float64Array(nx);
+            let Wl = 0;
+            for (let j = 0; j < n; j++) { const wij = W[i][j]; if (!wij) continue; Wl += wij * l[j]; for (let c = 0; c < nx; c++) if (A[j][c]) WA[c] += wij * A[j][c]; }
+            vtpv += l[i] * Wl;
+            for (let c = 0; c < nx; c++) { if (!A[i][c]) continue; b[c] += A[i][c] * Wl; for (let d = 0; d < nx; d++) N[c][d] += A[i][c] * WA[d]; }
           }
-          A.push(row); l.push(obs - model);
-        });
-        for (let i = 0; i < n; i++) {
-          const WA = new Float64Array(nx);
-          let Wl = 0;
-          for (let j = 0; j < n; j++) { const wij = W[i][j]; if (!wij) continue; Wl += wij * l[j]; for (let c = 0; c < nx; c++) if (A[j][c]) WA[c] += wij * A[j][c]; }
-          vtpv += l[i] * Wl;
-          for (let c = 0; c < nx; c++) { if (!A[i][c]) continue; b[c] += A[i][c] * Wl; for (let d = 0; d < nx; d++) N[c][d] += A[i][c] * WA[d]; }
+          nobs += n;
         }
-        nobs += n;
       }
     });
     Qfull = invSPD(N);
@@ -642,7 +688,9 @@ export function processSession(base, rover, ephs, baseXYZ, opt = {}) {
     ok: true, fixed, ratio, xyz: finalX, floatXyz: floatX,
     baseline: { e: enu[0], n: enu[1], u: enu[2], length: Math.hypot(...d) },
     sigma: { e: sig[0], n: sig[1], u: sig[2] }, s0,
-    nEpochs: used.length, nSatMean: nsatMean, nAmb: na2, refSat: refPrn, slips, log,
+    nEpochs: used.length, nSatMean: nsatMean, nAmb: na2, refSat: systemes.map((sy) => refs[sy]).join(" "),
+    refs, systemes, satParSysteme: Object.fromEntries(Object.entries(parSysteme).map(([k, v]) => [k, v / used.length])),
+    slips, log,
   };
 }
 

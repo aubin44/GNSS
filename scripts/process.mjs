@@ -14,7 +14,8 @@ import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { parseUBX, parseRinexNav, processSession } from "../docs/js/gnss-core.js";
+import { processSession } from "../docs/js/gnss-core.js";
+import { parseRTCM } from "../docs/js/rtcm3.js";
 import { buildSeries } from "../docs/js/series.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -30,22 +31,22 @@ const force = args.includes("--force");
 const REG = join(DATA, "registre_traitement.json");
 const registre = existsSync(REG) && !force ? JSON.parse(readFileSync(REG, "utf8")) : { sessions: {} };
 const sha = (...bufs) => { const h = createHash("sha256"); for (const b of bufs) h.update(b); return h.digest("hex"); };
-const moteur = sha(readFileSync(join(ROOT, "docs", "js", "gnss-core.js")), JSON.stringify(config), JSON.stringify(manifest.base.xyz));
+const moteur = sha(readFileSync(join(ROOT, "docs", "js", "gnss-core.js")), readFileSync(join(ROOT, "docs", "js", "rtcm3.js")),
+  JSON.stringify(config), JSON.stringify(manifest.base.xyz));
 
 const raw = {};
 const t0 = Date.now();
 let nCalc = 0, nReuse = 0;
 for (const sess of manifest.sessions) {
   if (onlyDate && sess.date !== onlyDate) continue;
-  const navBuf = readFileSync(join(DATA, sess.nav));
   const baseFile = sess.files[manifest.base.id];
   const baseBuf = baseFile ? readFileSync(join(DATA, baseFile)) : null;
-  let ephs = null, base = null; // décodés seulement si une session du jour doit être calculée
+  let base = null; // décodé seulement si une session du jour doit être calculée
   for (const st of manifest.stations) {
     if (only && st !== only) continue;
     const key = `${st}|${sess.date}`;
     const roverBuf = sess.files[st] ? readFileSync(join(DATA, sess.files[st])) : null;
-    const empreinte = sha(moteur, navBuf, baseBuf || "", roverBuf || "");
+    const empreinte = sha(moteur, baseBuf || "", roverBuf || "");
     const prev = registre.sessions[key];
     let rec;
     if (prev && prev.empreinte === empreinte) {
@@ -55,9 +56,14 @@ for (const sess of manifest.sessions) {
       if (!baseBuf) Object.assign(rec, { ok: false, reason: "Fichier de la base manquant" });
       else if (!roverBuf) Object.assign(rec, { ok: false, reason: "Fichier de la station manquant (transfert non reçu)" });
       else {
-        ephs = ephs || parseRinexNav(navBuf.toString("utf8"));
-        base = base || parseUBX(baseBuf);
-        Object.assign(rec, processSession(base, parseUBX(roverBuf), ephs, manifest.base.xyz, config));
+        base = base || parseRTCM(baseBuf);     // le flux de la base porte aussi les éphémérides
+        if (!Object.keys(base.ephs).length) Object.assign(rec, { ok: false, reason: "Aucune éphéméride dans le fichier de la base" });
+        else {
+          const rover = parseRTCM(roverBuf);
+          Object.assign(rec, processSession(base, rover, base.ephs, manifest.base.xyz, config));
+          rec.rtcm = { frames: rover.frames, bad: rover.badFrames, types: Object.keys(rover.frameTypes).map(Number).sort((a, b) => a - b),
+            baseFrames: base.frames, baseBad: base.badFrames, ephs: Object.keys(base.ephs).length };
+        }
       }
       registre.sessions[key] = { empreinte, traite_le: new Date().toISOString(), resultat: rec };
       nCalc++;

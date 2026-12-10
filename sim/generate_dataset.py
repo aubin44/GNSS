@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """
-Simulateur de fichiers bruts ZED-F9P (UBX-RXM-RAWX) pour tester la chaîne de traitement.
+Simulateur de fichiers bruts Quectel LG290P (RTCM 3.3) pour tester la chaîne de traitement.
 
 Génère, pour 14 sessions journalières d'une heure (01:00-02:00 GPST, 30 s) :
-  - un fichier UBX par station (BASE, STM1, STM2, STM3) au format binaire u-blox réel ;
-  - un fichier de navigation RINEX 3.04 (éphémérides diffusées) par jour ;
+  - un fichier RTCM3 par station (BASE, STM1, STM2, STM3), au format réellement produit
+    par le LG290P : observations MSM7 (GPS 1077, Galileo 1097) ;
+  - le fichier de la base porte en plus sa position (1005) et les éphémérides (1019 GPS, 1046 Galileo),
+    exactement comme un LG290P configuré en mode base : il n'y a donc plus de fichier de navigation séparé ;
   - un fichier de vérité terrain (positions exactes, scénarios injectés).
 
-Modèle des observations (GPS L1 C/A + L2C) :
+Modèle des observations (GPS L1/L2/L5, Galileo E1/E5a/E5b) :
   P = rho + c(dtr - dts) + T + I + mp + bruit
   L = rho + c(dtr - dts) + T - I + lambda*N + mp + bruit   (exprimé en cycles)
 avec orbites képlériennes, horloges récepteur/satellite, troposphère de Saastamoinen
@@ -23,10 +25,13 @@ Usage : python3 sim/generate_dataset.py   (écrit dans docs/data/)
 import json
 import math
 import os
-import struct
+import sys
 from datetime import datetime, timedelta
 
 import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import rtcm3_writer as rtcm
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "docs", "data")            # vérité terrain (évaluation uniquement)
@@ -34,11 +39,15 @@ CANAL = os.path.join(ROOT, "sim", "canal_telegram")  # canal Telegram simulé : 
 CONFIG = os.path.join(ROOT, "config", "reseau.json")
 
 C = 299792458.0
-MU = 3.986005e14
+MU = {"G": 3.986005e14, "E": 3.986004418e14}
 OMGE = 7.2921151467e-5
-F_REL = -4.442807633e-10
-FREQ = {"L1": 1575.42e6, "L2": 1227.60e6}
-LAM = {k: C / v for k, v in FREQ.items()}
+F_REL = {"G": -4.442807633e-10, "E": -4.442807309e-10}
+# Signaux émis par station, par système : code RINEX -> fréquence porteuse (Hz)
+SIGNAUX = {
+    "G": {"1C": 1575.42e6, "2L": 1227.60e6, "5Q": 1176.45e6},
+    "E": {"1C": 1575.42e6, "5Q": 1176.45e6, "7Q": 1207.14e6},
+}
+F1 = 1575.42e6   # fréquence de référence pour le retard ionosphérique
 
 SEED = 20261125
 START = datetime(2026, 11, 25)
@@ -124,26 +133,29 @@ def tropo_saast(lat, h, el):
 
 # ------------------------------------------------------------------ orbites
 def make_constellation(rng):
+    """GPS : 6 plans à 55°, demi-grand axe 26 560 km. Galileo : 3 plans à 56°, 29 600 km."""
     sats = {}
-    prn = 1
-    for plane in range(6):
-        omg0 = math.radians(plane * 60.0 + 17.0)
-        for slot in range(5 if plane < 5 else 6):
-            if prn > 31:
-                break
-            sats[prn] = {
-                "sqrtA": math.sqrt(26559710.0 + rng.normal(0, 3000)),
-                "e": abs(rng.normal(0.008, 0.004)),
-                "i0": math.radians(55.0 + rng.normal(0, 0.8)),
-                "OMG0": omg0 + rng.normal(0, 0.01),
-                "omg": rng.uniform(-math.pi, math.pi),
-                "M0": (slot * 2 * math.pi / (5 if plane < 5 else 6) + plane * 0.35 + rng.normal(0, 0.05)) % (2 * math.pi) - math.pi,
-                "deln": 4.5e-9 + rng.normal(0, 3e-10),
-                "OMGd": -8.0e-9 + rng.normal(0, 3e-10),
-                "idot": rng.normal(0, 2e-10),
-                "af0": rng.normal(0, 1.5e-4), "af1": rng.normal(0, 3e-12), "af2": 0.0,
-            }
-            prn += 1
+    for sys, nplan, nslot, inc, sqrtA0, nmax in (("G", 6, 5, 55.0, 5153.0, 31), ("E", 3, 8, 56.0, 5440.6, 24)):
+        prn = 1
+        for plane in range(nplan):
+            omg0 = math.radians(plane * 360.0 / nplan + 17.0)
+            for slot in range(nslot + (1 if sys == "G" and plane == 5 else 0)):
+                if prn > nmax:
+                    break
+                sats[f"{sys}{prn:02d}"] = {
+                    "sys": sys, "prn": prn,
+                    "sqrtA": sqrtA0 + rng.normal(0, 0.3),
+                    "e": abs(rng.normal(0.004, 0.002)),
+                    "i0": math.radians(inc + rng.normal(0, 0.8)),
+                    "OMG0": omg0 + rng.normal(0, 0.01),
+                    "omg": rng.uniform(-math.pi, math.pi),
+                    "M0": (slot * 2 * math.pi / nslot + plane * 0.35 + rng.normal(0, 0.05)) % (2 * math.pi) - math.pi,
+                    "deln": 4.5e-9 + rng.normal(0, 3e-10),
+                    "OMGd": -8.0e-9 + rng.normal(0, 3e-10),
+                    "idot": rng.normal(0, 2e-10),
+                    "af0": rng.normal(0, 1.5e-4), "af1": rng.normal(0, 3e-12), "af2": 0.0,
+                }
+                prn += 1
     return sats
 
 
@@ -164,7 +176,7 @@ def sat_pos_clk(e, t):
     if tk > 302400: tk -= 604800
     if tk < -302400: tk += 604800
     A = e["sqrtA"] ** 2
-    n = math.sqrt(MU / A ** 3) + e["deln"]
+    n = math.sqrt(MU[e["sys"]] / A ** 3) + e["deln"]
     M = e["M0"] + n * tk
     E = M
     for _ in range(30):
@@ -188,7 +200,7 @@ def sat_pos_clk(e, t):
     dt = t - e["toc"]
     if dt > 302400: dt -= 604800
     if dt < -302400: dt += 604800
-    dts = e["af0"] + e["af1"] * dt + e["af2"] * dt * dt + F_REL * e["e"] * e["sqrtA"] * sinE - e["tgd"]
+    dts = e["af0"] + e["af1"] * dt + e["af2"] * dt * dt + F_REL[e["sys"]] * e["e"] * e["sqrtA"] * sinE - e["tgd"]
     return np.array([x, y, z]), dts
 
 
@@ -201,47 +213,6 @@ def geom_range(e, t_rx, rr):
         rho = np.linalg.norm(rs - rr)
         tau = rho / C
     return rho, rs, dts
-
-
-# ------------------------------------------------------------------ formats
-def rinex_nav(ephs, path, date):
-    def d(x):
-        return f"{x:19.12E}".replace("E", "D")
-    lines = [
-        f"{'3.04':>9}{'':11}{'N: GNSS NAV DATA':<20}{'G: GPS':<20}RINEX VERSION / TYPE",
-        f"{'sim/generate_dataset':<20}{'aubin44/GNSS':<20}{date.strftime('%Y%m%d') + ' 000000 UTC':<20}PGM / RUN BY / DATE",
-        f"{'Fichier de navigation SIMULE (orbites synthetiques)':<60}COMMENT",
-        f"{18:6d}{'':54}LEAP SECONDS",
-        f"{'':60}END OF HEADER",
-    ]
-    for prn, e in sorted(ephs.items()):
-        tt = date + timedelta(seconds=e["toc"] % 86400)
-        lines.append(f"G{prn:02d} {tt.year:04d} {tt.month:02d} {tt.day:02d} {tt.hour:02d} {tt.minute:02d} {tt.second:02d}"
-                     f"{d(e['af0'])}{d(e['af1'])}{d(e['af2'])}")
-        rows = [[e["iode"], e["crs"], e["deln"], e["M0"]], [e["cuc"], e["e"], e["cus"], e["sqrtA"]],
-                [e["toe"], e["cic"], e["OMG0"], e["cis"]], [e["i0"], e["crc"], e["omg"], e["OMGd"]],
-                [e["idot"], 1.0, e["week"], 0.0], [2.0, 0.0, e["tgd"], e["iode"]], [e["toe"] - 7200.0, 4.0]]
-        for row in rows:
-            lines.append("    " + "".join(d(v) for v in row))
-    with open(path, "w") as f:
-        f.write("\n".join(lines) + "\n")
-
-
-def ubx_frame(cls, mid, payload):
-    body = struct.pack("<BBH", cls, mid, len(payload)) + payload
-    a = b = 0
-    for byte in body:
-        a = (a + byte) & 0xFF
-        b = (b + a) & 0xFF
-    return b"\xb5\x62" + body + bytes([a, b])
-
-
-def rawx(tow, week, meas):
-    payload = struct.pack("<dHbBBB2x", tow, week, 18, len(meas), 0x01, 0x01)
-    for m in meas:
-        payload += struct.pack("<ddfBBBBHBBBBBx", m["pr"], m["cp"], m["dop"], 0, m["prn"], m["sig"], 0,
-                               m["lock"], m["cno"], 5, 2, 3, 0x0F)
-    return ubx_frame(0x02, 0x15, payload)
 
 
 # ------------------------------------------------------------------ simulation
@@ -283,12 +254,9 @@ def main():
         date = START + timedelta(days=day)
         week, tow0 = gps_week_tow(date)
         toe = tow0 + 7200.0
-        ephs = {prn: eph_for_day(b, week, toe, day) for prn, b in cons.items()}
+        ephs = {sat: eph_for_day(b, week, toe, day) for sat, b in cons.items()}
         tag = date.strftime("%Y%m%d")
-        nav_name = f"BRDC_{tag}.rnx"
-        rinex_nav(ephs, os.path.join(CANAL, nav_name), date)
-        post(nav_name, "NAV", date, 0)
-        sess = {"date": date.strftime("%Y-%m-%d"), "nav": nav_name, "files": {}}
+        sess = {"date": date.strftime("%Y-%m-%d"), "files": {}}
         truth["sessions"][sess["date"]] = {}
 
         for st, cfg in STATIONS.items():
@@ -328,12 +296,13 @@ def main():
                 t_abs = day * 86400 + SESSION_START + ep * INTERVAL
                 dtr = clk[st]["off"] + clk[st]["drift"] * t_abs
                 t_true = tow - dtr
-                meas = []
-                for prn, e in ephs.items():
+                meas = {}          # système -> {prn: {code: mesure}}
+                for sat, e in ephs.items():
+                    prn, sysg = e["prn"], e["sys"]
                     rho, rs, dts = geom_range(e, t_true, rr)
                     az, el = azel(rr, rs)
                     if el < mask:
-                        lock_start.pop(prn, None)
+                        lock_start.pop(sat, None)
                         continue
                     sinel = math.sin(el)
                     trop = tropo_saast(glat, gh, el) + zwd_res / sinel
@@ -341,35 +310,42 @@ def main():
                     I1 = iono_v * iono_grad / math.cos(zp)
                     rho2, _, _ = geom_range(e, t_true + 0.5, rr)
                     rdot = (rho2 - rho) / 0.5
-                    if prn not in lock_start:
-                        lock_start[prn] = ep
-                        amb[prn] = {"L1": int(rng.integers(-5_000_000, 5_000_000)), "L2": int(rng.integers(-5_000_000, 5_000_000))}
-                        mp[prn] = {"ph": rng.uniform(0.001, 0.004), "pr": rng.uniform(0.1, 0.5),
+                    if sat not in lock_start:
+                        lock_start[sat] = ep
+                        # Les ambiguïtés RTCM restent bornées : le champ « fine phase range »
+                        # du MSM7 n'accepte qu'un écart de ± 1 km entre phase et pseudo-distance.
+                        amb[sat] = {c: int(rng.integers(-2000, 2000)) for c in SIGNAUX[sysg]}
+                        mp[sat] = {"ph": rng.uniform(0.001, 0.004), "pr": rng.uniform(0.1, 0.5),
                                    "T": rng.uniform(300, 1200), "phi": rng.uniform(0, 2 * math.pi)}
-                    if prn == slip_target and ep == 70 and slip_prn is None:
-                        slip_prn = prn
-                        amb[prn]["L1"] += 7
-                        amb[prn]["L2"] += 5
-                        lock_start[prn] = ep
-                    m = mp[prn]
+                    if sat == slip_target and ep == 70 and slip_prn is None:
+                        slip_prn = sat
+                        for c, d in zip(sorted(SIGNAUX[sysg]), (7, 5, 3)):
+                            amb[sat][c] += d
+                        lock_start[sat] = ep
+                    m = mp[sat]
                     mpf = math.sin(2 * math.pi * ep * INTERVAL / m["T"] + m["phi"]) / max(sinel, 0.25)
                     fac = noise_k * (0.5 + 0.5 / sinel)
-                    lock_ms = min(int((ep - lock_start[prn]) * INTERVAL * 1000), 65535)
-                    cno = int(min(50, 32 + 16 * sinel - (6 if noise_k > 1 else 0)))
-                    for sig, sigid in (("L1", 0), ("L2", 3)):
-                        k = (FREQ["L1"] / FREQ[sig]) ** 2
-                        lam = LAM[sig]
+                    lock_ms = min(int((ep - lock_start[sat]) * INTERVAL * 1000), 1023000)
+                    cno = min(50.0, 32 + 16 * sinel - (6 if noise_k > 1 else 0))
+                    for code, freq in SIGNAUX[sysg].items():
+                        k = (F1 / freq) ** 2
+                        lam = C / freq
                         common = rho + C * (dtr - dts) + trop
                         pr = common + k * I1 + m["pr"] * mpf + rng.normal(0, 0.25 * fac)
                         ph = common - k * I1 + m["ph"] * mpf + rng.normal(0, 0.0015 * fac)
-                        cp = ph / lam + amb[prn][sig]
-                        meas.append({"prn": prn, "sig": sigid, "pr": pr, "cp": cp, "dop": -rdot / lam,
-                                     "lock": lock_ms, "cno": cno - (3 if sig == "L2" else 0)})
-                buf += rawx(tow, week, meas)
-            fname = f"{st}_{tag}.ubx"
+                        cp = ph / lam + amb[sat][code]
+                        meas.setdefault(sysg, {}).setdefault(prn, {})[code] = {
+                            "pr": pr, "cp": cp, "cno": cno - (0 if code[0] == "1" else 2), "lock": lock_ms}
+                for sysg in sorted(meas):
+                    buf += rtcm.msm7(sysg, tow, meas[sysg])
+                if st == "BASE" and ep % 20 == 0:          # la base diffuse régulièrement orbites et position
+                    buf += rtcm.sta_1005(ref["BASE"])
+                    for sat, e in sorted(ephs.items()):
+                        buf += (rtcm.eph_1019 if e["sys"] == "G" else rtcm.eph_1046)(e["prn"], e)
+            fname = f"{st}_{tag}.rtcm"
             with open(os.path.join(CANAL, fname), "wb") as f:
                 f.write(buf)
-            post(fname, st, date, 1 + list(STATIONS).index(st))
+            post(fname, st, date, list(STATIONS).index(st))
             sess["files"][st] = fname
         manifest["sessions"].append(sess)
         print(date.strftime("%Y-%m-%d"), ", ".join(sorted(sess["files"])))
