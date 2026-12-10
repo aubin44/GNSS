@@ -26,6 +26,7 @@ import json
 import os
 import re
 import sys
+import time
 import urllib.request
 from datetime import datetime, timezone
 
@@ -103,12 +104,28 @@ def source_simulation(etat, par_jour):
     return n
 
 
+def reessayer(fn, quoi, essais=4):
+    """Rejoue un appel réseau : Telegram coupe parfois la connexion en cours de transfert."""
+    for n in range(essais):
+        try:
+            return fn()
+        except Exception as e:
+            if n == essais - 1:
+                raise
+            print(f"  réseau ({quoi}) : {e} — nouvelle tentative dans {5 * (n + 1)} s")
+            time.sleep(5 * (n + 1))
+
+
 def api(token, methode, **params):
     url = f"https://api.telegram.org/bot{token}/{methode}"
     data = json.dumps(params).encode()
-    req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=60) as r:
-        rep = json.load(r)
+
+    def appel():
+        req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=120) as r:
+            return json.load(r)
+
+    rep = reessayer(appel, methode)
     if not rep.get("ok"):
         raise RuntimeError(f"{methode} : {rep}")
     return rep["result"]
@@ -132,8 +149,12 @@ def source_bot(etat):
                 print(f"  ⚠ {doc.get('file_name')} > 20 Mo : non téléchargeable par un bot")
                 continue
             chemin = api(token, "getFile", file_id=doc["file_id"])["file_path"]
-            with urllib.request.urlopen(f"https://api.telegram.org/file/bot{token}/{chemin}", timeout=120) as r:
-                contenu = r.read()
+
+            def telecharger():
+                with urllib.request.urlopen(f"https://api.telegram.org/file/bot{token}/{chemin}", timeout=180) as r:
+                    return r.read()
+
+            contenu = reessayer(telecharger, doc.get("file_name", ""))
             date = datetime.fromtimestamp(p["date"], timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
             n += ranger(etat, doc.get("file_name", ""), p.get("caption", ""), contenu, p["message_id"], date, "bot")
     return n

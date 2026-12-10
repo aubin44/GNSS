@@ -29,14 +29,28 @@ only = sys.argv[sys.argv.index("--date") + 1] if "--date" in sys.argv else None
 compresser = "--gz" in sys.argv   # comme le ferait la station pour alléger la liaison LoRa
 
 
-def appel(methode, data=None, headers=None):
-    """Appelle l'API Bot et renvoie le résultat, en affichant le message d'erreur de Telegram."""
-    req = urllib.request.Request(f"https://api.telegram.org/bot{TOKEN}/{methode}", data=data, headers=headers or {})
-    try:
-        with urllib.request.urlopen(req, timeout=60) as r:
-            rep = json.load(r)
-    except urllib.error.HTTPError as e:
-        rep = json.load(e)
+def appel(methode, data=None, headers=None, essais=4):
+    """Appelle l'API Bot et renvoie le résultat, en affichant le message d'erreur de Telegram.
+    Les coupures réseau et les limitations de débit sont réessayées (attente croissante)."""
+    for n in range(essais):
+        req = urllib.request.Request(f"https://api.telegram.org/bot{TOKEN}/{methode}", data=data, headers=headers or {})
+        try:
+            with urllib.request.urlopen(req, timeout=120) as r:
+                rep = json.load(r)
+            break
+        except urllib.error.HTTPError as e:
+            rep = json.load(e)
+            if rep.get("error_code") == 429 and n < essais - 1:
+                attente = rep.get("parameters", {}).get("retry_after", 5 * (n + 1))
+                print(f"  limitation Telegram, nouvelle tentative dans {attente} s")
+                time.sleep(attente)
+                continue
+            break
+        except Exception as e:                       # coupure réseau, délai dépassé
+            if n == essais - 1:
+                sys.exit(f"ERREUR réseau après {essais} tentatives ({methode}) : {e}")
+            print(f"  réseau : {e} — nouvelle tentative dans {5 * (n + 1)} s")
+            time.sleep(5 * (n + 1))
     if not rep.get("ok"):
         desc = rep.get("description", "")
         sys.exit(f"ERREUR Telegram ({methode}) : {desc}\n" + diagnostic(desc))
@@ -94,5 +108,5 @@ for m in msgs:
     nom, taille = send(os.path.join(CANAL, m["file"]), m["caption"])
     envoyes += 1
     print(f"envoyé : {nom} ({taille} o)  « {m['caption']} »")
-    time.sleep(1.5)  # limite Telegram ~20 messages/min dans un canal
+    time.sleep(3)    # limite Telegram : ~20 messages/min dans un canal
 print(f"{envoyes} fichier(s) envoyé(s)")
